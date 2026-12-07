@@ -1,0 +1,82 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "sections", "menu_text", "ignored_lines"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lines", "name", "name_line", "type", "prices"],
+        "properties": {
+          "lines": {"type": "array", "items": {"type": "integer"}},
+          "name": {"type": "string"},
+          "name_line": {"type": "integer"},
+          "type": {"type": "string", "enum": ["cocktail", "food", "wine", "coffee", "beer", "spirit", "tea", "other"]},
+          "section": {"type": ["string", "null"]},
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text"],
+              "properties": {"text": {"type": "string"}, "label": {"type": ["string", "null"]}}
+            }
+          },
+          "ingredients_text": {"type": ["string", "null"]},
+          "description": {"type": ["string", "null"]},
+          "fields": {
+            "type": "object",
+            "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}
+          },
+          "notes": {"type": "array", "items": {"type": "string"}},
+          "extra": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["value"],
+              "properties": {"label": {"type": ["string", "null"]}, "value": {"type": "string"}}
+            }
+          },
+          "markers": {"type": "array", "items": {"type": "string"}},
+          "cut": {"type": "boolean"}
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "line"],
+        "properties": {"name": {"type": "string"}, "line": {"type": "integer"}}
+      }
+    },
+    "menu_text": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "lines"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["title", "edition", "intro", "footer", "price_note", "allergy", "venue_name", "note"]},
+          "lines": {"type": "array", "items": {"type": "integer"}},
+          "price": {"type": ["string", "null"]},
+          "applies_to": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "ignored_lines": {"type": "array", "items": {"type": "integer"}},
+    "line_fixes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["line", "text"],
+        "properties": {"line": {"type": "integer"}, "text": {"type": "string"}}
+      }
+    }
+  }
+}

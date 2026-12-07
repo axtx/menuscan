@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pages", "menus", "venue"],
+  "properties": {
+    "pages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["page", "role", "menu_ref", "item_type"],
+        "properties": {
+          "page": {"type": "string", "description": "page key as given, e.g. P12"},
+          "role": {"type": "string", "enum": ["menu", "section_title", "cover", "intro", "non_menu", "blank"]},
+          "menu_ref": {"type": ["string", "null"]},
+          "item_type": {"type": "string", "enum": ["cocktail", "food", "wine", "coffee", "beer", "spirit", "tea", "other"]},
+          "printed_page_no": {"type": ["string", "null"]},
+          "section_heading": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "menus": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["menu_ref", "kind", "title", "coverage"],
+        "properties": {
+          "menu_ref": {"type": "string"},
+          "kind": {"type": "string", "enum": ["cocktail", "food", "wine", "coffee", "beer", "spirits", "tea", "dessert", "mixed", "other"]},
+          "title": {"type": ["string", "null"]},
+          "coverage": {"type": "string", "enum": ["full", "partial", "unknown"]},
+          "edition_date": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "venue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "evidence"],
+      "properties": {
+        "name": {"type": ["string", "null"]},
+        "evidence": {"type": "string", "enum": ["printed", "filename", "none"]},
+        "where": {"type": ["string", "null"]},
+        "place": {"type": ["string", "null"]},
+        "currency": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

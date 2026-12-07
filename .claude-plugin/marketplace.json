@@ -1,0 +1,14 @@
+{
+  "name": "menuscan",
+  "description": "menuscan: read menus from any source into a local database (macOS).",
+  "owner": {
+    "name": "axtx"
+  },
+  "plugins": [
+    {
+      "name": "menuscan",
+      "source": "./",
+      "description": "Read menus from any source into a local database and answer questions about them (macOS)."
+    }
+  ]
+}

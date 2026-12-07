@@ -1,0 +1,7 @@
+data/
+inbox/
+bin/menuscan-vision
+__pycache__/
+*.pyc
+.DS_Store
+.build/

@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["terms"],
+  "properties": {
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "known", "is_a", "confidence"],
+        "properties": {
+          "ref": {"type": "string"},
+          "known": {"type": "boolean"},
+          "kind": {"type": ["string", "null"], "enum": ["product", "brand", "ingredient", "technique", "drink", "dish", null]},
+          "is_a": {"type": "array", "items": {"type": "string"}},
+          "made_by": {"type": ["string", "null"]},
+          "canonical": {"type": ["string", "null"]},
+          "confidence": {"type": "number"},
+          "note": {"type": ["string", "null"]},
+          "source_url": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}

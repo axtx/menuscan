@@ -1,0 +1,5 @@
+#!/bin/sh
+# menuscan launcher: runs the package that sits next to this script with python3 (3.9+).
+# Installed as a Claude Code plugin, this folder is on the Bash tool's PATH, so `menuscan ...` just works.
+root="$(python3 -c 'import os, sys; print(os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[1]))))' "$0")" || exit 1
+PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m menuscan "$@"

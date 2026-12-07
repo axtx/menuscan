@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>menuscan</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #ffffff; --ink: #1d1b18; --muted: #6f6a61; --line: #e4dfd5;
+    --accent: #8a3b12; --accent-soft: #f4e6dc; --ok: #2f6b3a; --warn: #a2620a; --warn-soft: #fbefd9;
+    --chip: #efebe3; --brand: #e5ecf7; --brand-ink: #24456e; --gen: #e6f2e7; --gen-ink: #275a31;
+    --tech: #f3e6f5; --tech-ink: #6a2a73; --note: #fdf1e1; --note-ink: #7a4a0b;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --panel: #1f1e1b; --ink: #ece8e1; --muted: #a09a90; --line: #34312c;
+      --accent: #e08a5a; --accent-soft: #3a2a20; --chip: #2b2925; --brand: #1f2b3b; --brand-ink: #a9c3e8;
+      --gen: #1f3022; --gen-ink: #a6d4ad; --tech: #322236; --tech-ink: #e0b5e6; --note: #3a2d1a; --note-ink: #f0c98c;
+      --warn-soft: #3a2e19; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 16px; align-items: center; padding: 10px 20px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  header .logo { font-weight: 700; letter-spacing: .02em; color: var(--ink); }
+  header input { flex: 1; max-width: 520px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px;
+                 background: var(--bg); color: var(--ink); font: inherit; }
+  header .stats { color: var(--muted); font-size: 13px; margin-left: auto; }
+  .wrap { display: grid; grid-template-columns: 250px 1fr; min-height: calc(100vh - 53px); }
+  nav { border-right: 1px solid var(--line); padding: 14px 10px; background: var(--panel); overflow: auto; }
+  nav h4 { margin: 10px 8px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  nav a { display: block; padding: 5px 8px; border-radius: 6px; color: var(--ink); }
+  nav a.on, nav a:hover { background: var(--accent-soft); text-decoration: none; }
+  nav .sub { color: var(--muted); font-size: 12px; }
+  main { padding: 22px 28px 60px; max-width: 1180px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 26px 0 10px; }
+  h3 { font-size: 14px; margin: 18px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .crumbs { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--chip); font-size: 12px; margin: 1px 3px 1px 0; white-space: nowrap; }
+  .chip.brand { background: var(--brand); color: var(--brand-ink); }
+  .chip.gen { background: var(--gen); color: var(--gen-ink); }
+  .chip.tech { background: var(--tech); color: var(--tech-ink); }
+  .chip.note { background: var(--note); color: var(--note-ink); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .chip small { opacity: .7; margin-left: 4px; }
+  .items { display: grid; gap: 6px; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 9px 12px; background: var(--panel);
+         border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+  .row:hover { border-color: var(--accent); text-decoration: none; }
+  .row .name { font-weight: 600; }
+  .row .ing { color: var(--muted); font-size: 13px; }
+  .row.gone { opacity: .55; }
+  .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  pre.printed { white-space: pre-wrap; font: 13px/1.55 var(--mono); background: var(--panel); border: 1px solid var(--line);
+                border-radius: 8px; padding: 12px 14px; margin: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  td.nested { padding-left: 28px; color: var(--muted); }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  @media (max-width: 1000px) { .two { grid-template-columns: 1fr; } .wrap { grid-template-columns: 1fr; } nav { display: none; } }
+  .photo { position: relative; display: inline-block; width: 100%; line-height: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+  .photo img { width: 100%; height: auto; display: block; }
+  .box { position: absolute; border: 2px solid #ff5a1f; background: rgba(255, 90, 31, .12); border-radius: 3px; }
+  .box.unused { border-style: dashed; border-color: #6f6a61; background: transparent; }
+  .crop { width: 100%; border-radius: 8px; border: 1px solid var(--line); background-repeat: no-repeat; position: relative; overflow: hidden; }
+  .crop .box { pointer-events: none; }
+  .tabs { display: flex; gap: 6px; margin: 6px 0; }
+  .tabs button { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  .tabs button.on { background: var(--accent); color: white; border-color: var(--accent); }
+  .change { display: grid; grid-template-columns: 90px 1fr; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .change:last-child { border-bottom: 0; }
+  .tag-added { color: var(--ok); font-weight: 600; } .tag-removed { color: #b3261e; font-weight: 600; }
+  .tag-not_seen { color: var(--muted); } .tag-price { color: var(--warn); font-weight: 600; } .tag-text { color: var(--accent); font-weight: 600; }
+  .kv { display: grid; grid-template-columns: 160px 1fr; gap: 4px 14px; font-size: 14px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .flag { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin: 10px 0; }
+  .empty { color: var(--muted); padding: 30px 0; }
+  mark { background: var(--accent-soft); color: inherit; border-radius: 3px; padding: 0 1px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="#/">menuscan</a>
+  <input id="q" type="search" placeholder="Search drinks, dishes, ingredients, brands, techniques, venues… (e.g. rum, Laphroaig, milk punch)" autocomplete="off">
+  <span class="stats" id="stats"></span>
+</header>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<script src="data.js"></script>
+<script>
+"use strict";
+const D = window.MENUSCAN || {venues: [], menus: [], captures: [], items: [], obs: {}, pages: {}, stats: {}};
+const byId = (arr) => Object.fromEntries(arr.map(x => [x.id, x]));
+const V = byId(D.venues), M = byId(D.menus), C = byId(D.captures), I = byId(D.items);
+const OBS = D.obs, P = D.pages;
+const obsByItem = {};
+for (const o of Object.values(OBS)) (obsByItem[o.item_id] ||= []).push(o);
+for (const k in obsByItem) obsByItem[k].sort((a, b) => (C[a.capture_id].sort_key || "").localeCompare(C[b.capture_id].sort_key || ""));
+
+// DOM helper: text is always set as text, never parsed as HTML (menu text is untrusted data).
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+// replaceChildren() would print null as "null": always go through show()
+const show = (target, ...kids) => target.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false));
+const chip = (text, cls, title, small) => el("span", {class: "chip " + (cls || ""), title}, text, small ? el("small", {}, small) : null);
+const date = (s) => s ? String(s).slice(0, 10) : "undated";
+const fmtPrice = (p) => (p.label_verbatim ? p.label_verbatim + " " : "") + p.price_verbatim +
+  (p.currency && !/[A-Z]{3}|[$€£¥฿]/.test(p.price_verbatim) ? " " + p.currency : "");
+
+document.getElementById("stats").textContent =
+  `${D.stats.venues} venues · ${D.stats.menus} menus · ${D.stats.items} items · ${D.stats.captures} captures`;
+
+function nav(active) {
+  const n = document.getElementById("nav");
+  show(n, el("h4", {}, "Venues"));
+  for (const v of D.venues) {
+    const menus = D.menus.filter(m => m.venue_id === v.id);
+    n.append(el("a", {href: "#/v/" + v.id, class: active === "v" + v.id ? "on" : ""},
+      v.name, el("div", {class: "sub"}, menus.map(m => m.kind).join(" · ") + (v.needs_review ? " · needs review" : ""))));
+  }
+}
+
+function itemRow(it, opts = {}) {
+  const o = OBS[it.last_obs];
+  const ing = o ? (o.extract.ingredients_text || o.components.filter(c => !c.nested_in).map(c => c.text_verbatim).join(", ")) : "";
+  const prices = o ? o.prices.map(fmtPrice).join(" / ") : "";
+  return el("a", {class: "row" + (it.is_current === 0 ? " gone" : ""), href: "#/i/" + it.last_obs},
+    el("div", {}, el("div", {class: "name"}, it.name, o && o.needs_review ? chip("review", "warn") : null,
+        it.is_current === 0 ? chip("no longer listed", "") : null, opts.venue ? el("span", {class: "muted"}, " · " + opts.venue) : null),
+      ing ? el("div", {class: "ing"}, ing) : null),
+    el("div", {class: "price"}, prices));
+}
+
+function home() {
+  nav();
+  const main = document.getElementById("main");
+  show(main, el("h1", {}, "Menus"),
+    el("p", {class: "muted"}, "Every venue, menu and item read from your photos, PDFs and screenshots. Search above by drink, ingredient, brand, technique or venue."),
+    el("div", {class: "grid"}, D.venues.map(v => {
+      const menus = D.menus.filter(m => m.venue_id === v.id);
+      const caps = menus.flatMap(m => m.captures.map(c => C[c]));
+      const nItems = D.items.filter(i => menus.some(m => m.id === i.menu_id)).length;
+      const dates = caps.map(c => c.when_date).filter(Boolean).sort();
+      return el("a", {class: "card", href: "#/v/" + v.id, style: "color: inherit"},
+        el("div", {style: "font-weight:600"}, v.name), v.needs_review ? chip("venue unknown", "warn") : null,
+        el("div", {class: "muted", style: "font-size:13px"}, `${menus.length} menu(s) · ${nItems} items`),
+        el("div", {class: "muted", style: "font-size:13px"}, dates.length ? `seen ${date(dates[0])}${dates.length > 1 ? " – " + date(dates[dates.length - 1]) : ""}` : "undated"));
+    })));
+}
+
+function venue(id) {
+  const v = V[id];
+  nav("v" + id);
+  const main = document.getElementById("main");
+  if (!v) return show(main, el("p", {class: "empty"}, "Not found"));
+  const menus = D.menus.filter(m => m.venue_id === v.id);
+  show(main, 
+    el("div", {class: "crumbs"}, el("a", {href: "#/"}, "All venues")),
+    el("h1", {}, v.name), el("div", {class: "muted"}, [v.city, v.country].filter(Boolean).join(", ")),
+    v.needs_review ? el("div", {class: "flag"}, "No venue name was printed or given for these photos, so they are kept under a placeholder. Re-run with --venue or rename the folder to assign it.") : null,
+    ...menus.map(m => menuBlock(m)));
+}
+
+function menuBlock(m, full) {
+  const caps = m.captures.map(c => C[c]);
+  const items = D.items.filter(i => i.menu_id === m.id);
+  const sections = [...new Set(items.map(i => i.section || ""))];
+  return el("section", {},
+    el("h2", {}, el("a", {href: "#/m/" + m.id}, m.name), " ", chip(m.kind)),
+    el("div", {class: "muted", style: "font-size:13px;margin-bottom:8px"},
+      caps.map(c => `${date(c.when_date)} (${c.coverage}${c.title ? ", " + c.title : ""})`).join(" → ")),
+    ...sections.map(s => el("div", {}, s ? el("h3", {}, s) : null,
+      el("div", {class: "items"}, items.filter(i => (i.section || "") === s).map(i => itemRow(i))))));
+}
+
+function menuPage(id) {
+  const m = M[id];
+  const main = document.getElementById("main");
+  if (!m) return show(main, el("p", {class: "empty"}, "Not found"));
+  nav("v" + m.venue_id);
+  const v = V[m.venue_id];
+  const caps = m.captures.map(c => C[c]);
+  show(main, 
+    el("div", {class: "crumbs"}, el("a", {href: "#/v/" + v.id}, v.name)),
+    el("h1", {}, m.name), chip(m.kind),
+    el("h2", {}, "Captures"),
+    el("table", {}, el("tr", {}, ["When", "Date basis", "Coverage", "Title", "Items", "Source"].map(h => el("th", {}, h))),
+      caps.map(c => el("tr", {},
+        el("td", {}, date(c.when_date)),
+        el("td", {class: "muted"}, c.document_date ? `edition (${c.document_date_source})` : `seen (${c.observed_at_source})`),
+        el("td", {}, c.coverage), el("td", {}, c.title || ""), el("td", {}, c.n_items),
+        el("td", {class: "muted"}, [...new Set(c.pages.map(p => p.orig_name))].join(", "))))),
+    m.history.length ? el("h2", {}, "Changes") : null,
+    ...m.history.map(h => el("div", {class: "card", style: "padding:0;margin-bottom:12px"},
+      el("div", {style: "padding:8px 12px;border-bottom:1px solid var(--line);font-weight:600"},
+        `${date(C[h.from].when_date)} → ${date(C[h.to].when_date)}`,
+        C[h.to].coverage !== "full" ? el("span", {class: "muted", style: "font-weight:400"}, " · newer capture is partial: missing items are 'not seen', not removed") : null),
+      h.changes.length ? h.changes.map(ch => el("div", {class: "change"},
+        el("span", {class: "tag-" + ch.change}, ch.change.replace("_", " ")),
+        el("span", {}, el("a", {href: "#/i/" + (I[ch.item_id] ? I[ch.item_id].last_obs : "")}, ch.item),
+          ch.change === "price" ? ` ${ch.old || "–"} → ${ch.new || "–"}${ch.what && ch.what !== "default" ? " (" + ch.what + ")" : ""}` : "",
+          ch.change === "text" ? el("div", {class: "muted", style: "font-size:13px"}, el("div", {}, "was: " + ch.old), el("div", {}, "now: " + ch.new)) : null)))
+        : el("div", {class: "change"}, el("span", {}), el("span", {class: "muted"}, "No changes")))),
+    el("h2", {}, "Items"), menuBlock(m));
+}
+
+function photo(o) {
+  const byPage = {};
+  for (const h of o.highlights) (byPage[h.page_id] ||= []).push(h);
+  return Object.entries(byPage).map(([pid, hs]) => {
+    const p = P[pid];
+    if (!p || !p.image) return el("div", {class: "muted"}, "No image for this source (text input).");
+    const used = hs.filter(h => h.used && h.x != null);
+    const boxes = (list) => list.filter(h => h.x != null).map(h => el("div", {class: "box" + (h.used ? "" : " unused"),
+      title: `L${h.line_no}${h.part ? " · " + h.part : ""}${h.used ? "" : " · duplicate from an overlapping photo"}: ${h.text}`,
+      style: `left:${h.x * 100}%;top:${h.y * 100}%;width:${h.w * 100}%;height:${h.h * 100}%`}));
+    const full = el("div", {class: "photo"}, el("img", {src: p.image, alt: p.name, loading: "lazy"}), boxes(hs));
+    let crop = null;
+    if (used.length && p.w && p.h) {
+      const x0 = Math.max(0, Math.min(...used.map(h => h.x)) - 0.04), y0 = Math.max(0, Math.min(...used.map(h => h.y)) - 0.03);
+      const x1 = Math.min(1, Math.max(...used.map(h => h.x + h.w)) + 0.04), y1 = Math.min(1, Math.max(...used.map(h => h.y + h.h)) + 0.03);
+      const cw = x1 - x0, chh = y1 - y0, aspect = (chh * p.h) / (cw * p.w);
+      crop = el("div", {class: "crop", style: `padding-top:${Math.min(aspect, 1.6) * 100}%;background-image:url("${encodeURI(p.image)}");` +
+        `background-size:${100 / cw}% auto;background-position:${x0 / (1 - cw || 1) * 100}% ${y0 / (1 - chh || 1) * 100}%`});
+      for (const h of hs.filter(h => h.x != null)) crop.append(el("div", {class: "box" + (h.used ? "" : " unused"),
+        style: `left:${(h.x - x0) / cw * 100}%;top:${(h.y - y0) / chh * 100}%;width:${h.w / cw * 100}%;height:${h.h / chh * 100}%`}));
+    }
+    const holder = el("div", {}, crop || full);
+    const tabs = crop ? el("div", {class: "tabs"},
+      el("button", {class: "on", onclick: (e) => { show(holder, crop); setOn(e.target); }}, "Item"),
+      el("button", {onclick: (e) => { show(holder, full); setOn(e.target); }}, "Whole page")) : null;
+    return el("div", {style: "margin-bottom:16px"},
+      el("div", {class: "muted", style: "font-size:13px"}, `${p.name}${p.kind === "pdf" ? " · page " + p.page_no : ""}`), tabs, holder);
+  });
+}
+function setOn(b) { for (const x of b.parentNode.children) x.classList.toggle("on", x === b); }
+
+function originChip(c) {
+  if (!c.generic) return null;
+  if (c.generic_origin === "kb") return chip(c.generic, "gen", `from the knowledge base (${c.kb_method}, conf ${c.kb_conf})${c.kb_source ? " · " + c.kb_source : ""}`, "via " + (c.kb_method || "kb"));
+  return chip(c.generic, "gen", c.generic_origin === "inferred" ? "inferred from the printed brand for this menu" : "printed", c.generic_origin === "inferred" ? "inferred" : null);
+}
+
+function item(id) {
+  const o = OBS[id];
+  const main = document.getElementById("main");
+  if (!o) return show(main, el("p", {class: "empty"}, "Not found"));
+  const cap = C[o.capture_id], m = M[cap.menu_id], v = V[m.venue_id], it = I[o.item_id];
+  nav("v" + v.id);
+  const top = o.components.filter(c => !c.nested_in);
+  const nested = o.components.filter(c => c.nested_in);
+  const prepsBy = {};
+  for (const p of o.preps) (prepsBy[p.component_id || "item"] ||= []).push(p);
+  const prepChip = (p) => chip(p.technique, "tech",
+    `${p.basis}${p.text_verbatim ? " · printed cue: " + p.text_verbatim : ""}${p.house_made === 1 ? " · house-made" : ""}`,
+    p.basis === "stated" ? null : p.basis);
+  const detail = Object.entries(o.detail || {});
+  const hist = obsByItem[o.item_id] || [];
+  const fields = [...detail.map(([k, v2]) => [k.replace(/_/g, " "), Array.isArray(v2) ? v2.join(", ") : String(v2)]),
+                  ...o.links.filter(l => !detail.some(([k]) => k === l.key)).map(l => [l.key.replace(/_/g, " "), (l.value || "") + (l.name && l.name.toLowerCase() !== (l.value || "").toLowerCase() ? " → " + l.name : "")]),
+                  ...o.extras.map(x => [x.label_verbatim || x.key, x.value_verbatim])];
+  show(main, 
+    el("div", {class: "crumbs"}, el("a", {href: "#/v/" + v.id}, v.name), " › ", el("a", {href: "#/m/" + m.id}, m.name), o.section ? " › " + o.section : ""),
+    el("h1", {}, o.name), chip(o.type), it && it.is_current === 0 ? chip("no longer listed", "warn") : null,
+    o.needs_review ? el("div", {class: "flag"}, "Needs review: " + (o.review_note || "extraction did not fully validate")) : null,
+    el("div", {class: "two"},
+      el("div", {},
+        el("h2", {}, "Price"), o.prices.length ? el("div", {}, o.prices.map(p => el("div", {class: "price"}, fmtPrice(p),
+          p.scope !== "item" ? el("span", {class: "muted"}, " (from the menu's price note)") : null))) : el("div", {class: "muted"}, "No price printed"),
+        el("h2", {}, "As printed"), el("pre", {class: "printed"}, o.text),
+        top.length ? el("h2", {}, "Composition") : null,
+        top.length ? el("table", {}, el("tr", {}, ["Printed", "Brand", "Generic", "Technique"].map(h => el("th", {}, h))),
+          top.flatMap(c => [
+            el("tr", {}, el("td", {}, c.text_verbatim, c.role !== "ingredient" ? chip(c.role, "note") : null, c.qualifier ? chip(c.qualifier) : null),
+              el("td", {}, c.brand ? chip(c.brand, "brand", c.link_via === "cache" ? "matched in the knowledge base" : "new term from this menu") : ""),
+              el("td", {}, originChip(c)),
+              el("td", {}, (prepsBy[c.component_id] || []).map(prepChip))),
+            ...(prepsBy[c.component_id] || []).flatMap(p => nested.filter(n => n.nested_in === p.id).map(n =>
+              el("tr", {}, el("td", {class: "nested"}, "↳ " + n.text_verbatim), el("td", {}), el("td", {}, originChip(n)), el("td", {class: "muted"}, "used in " + p.technique))))
+          ])) : null,
+        (prepsBy.item || []).length ? el("div", {style: "margin-top:8px"}, el("span", {class: "muted"}, "Whole drink/dish: "), prepsBy.item.map(prepChip)) : null,
+        o.base_spirits.length ? el("div", {style: "margin-top:8px"}, el("span", {class: "muted"}, "Base spirit: "),
+          [...new Map(o.base_spirits.map(b => [b.base_spirit, b])).values()].map(b => chip(b.base_spirit, "gen", `${b.text_verbatim} (${b.origin})`, b.origin === "printed" ? null : b.origin))) : null,
+        fields.length ? el("h2", {}, "Details") : null,
+        fields.length ? el("div", {class: "kv"}, fields.flatMap(([k, v2]) => [el("div", {}, k), el("div", {}, v2)])) : null,
+        el("h2", {}, "Seen"),
+        el("table", {}, el("tr", {}, ["When", "Menu capture", "Price", ""].map(h => el("th", {}, h))),
+          hist.map((h, i) => el("tr", {}, el("td", {}, date(C[h.capture_id].when_date)),
+            el("td", {class: "muted"}, (C[h.capture_id].title || "") + " (" + C[h.capture_id].coverage + ")"),
+            el("td", {class: "price"}, h.prices.map(fmtPrice).join(" / ")),
+            el("td", {}, h.id === o.id ? "this" : el("a", {href: "#/i/" + h.id}, "open"),
+              i > 0 && h.extract && hist[i - 1].extract && JSON.stringify([h.extract.ingredients_text, h.extract.description]) !== JSON.stringify([hist[i - 1].extract.ingredients_text, hist[i - 1].extract.description]) ? chip("text changed", "warn") : null))))),
+      el("div", {}, el("h2", {}, "Source"), photo(o))));
+}
+
+function search(q) {
+  nav();
+  const main = document.getElementById("main");
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = [];
+  for (const it of D.items) {
+    const o = OBS[it.last_obs];
+    if (!o) continue;
+    const m = M[it.menu_id], v = V[m.venue_id];
+    const comps = o.components.map(c => [c.text_verbatim, c.brand, c.generic].join(" ")).join(" ");
+    const preps = o.preps.map(p => p.technique + " " + (p.text_verbatim || "")).join(" ");
+    const hay = [it.name, o.text, o.tags, comps, preps, v.name, m.name, o.section].join(" ").toLowerCase();
+    if (terms.every(t => hay.includes(t))) {
+      const score = terms.reduce((s, t) => s + (it.name.toLowerCase().includes(t) ? 3 : 0) + ((o.tags || "").toLowerCase().includes(t) ? 1 : 0), 0);
+      hits.push([score, it, v]);
+    }
+  }
+  hits.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name));
+  show(main, el("h1", {}, `“${q}”`), el("div", {class: "muted"}, `${hits.length} item(s)`),
+    hits.length ? el("div", {class: "items", style: "margin-top:12px"}, hits.slice(0, 300).map(([, it, v]) => itemRow(it, {venue: v.name})))
+      : el("p", {class: "empty"}, "Nothing matched. Try a broader word (\"rum\", \"gin\", \"clarified\")."));
+}
+
+function route() {
+  const h = location.hash.slice(1) || "/";
+  const [, kind, arg] = h.split("/");
+  window.scrollTo(0, 0);
+  if (kind === "v") venue(+arg);
+  else if (kind === "m") menuPage(+arg);
+  else if (kind === "i") item(+arg);
+  else if (kind === "s") { const q = decodeURIComponent(arg || ""); document.getElementById("q").value = q; search(q); }
+  else home();
+}
+let t;
+document.getElementById("q").addEventListener("input", (e) => {
+  clearTimeout(t);
+  t = setTimeout(() => { location.hash = e.target.value.trim() ? "#/s/" + encodeURIComponent(e.target.value.trim()) : "#/"; }, 200);
+});
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "menuscan",
+  "version": "0.2.3",
+  "description": "Read menus from photos, PDFs, documents, web pages, links or text into a local, searchable database; ask what venues serve, which drinks use an ingredient, and what changed between visits. macOS only.",
+  "author": {
+    "name": "axtx",
+    "url": "https://github.com/axtx"
+  },
+  "homepage": "https://github.com/axtx/menuscan",
+  "repository": "https://github.com/axtx/menuscan",
+  "license": "MIT",
+  "keywords": [
+    "menu",
+    "ocr",
+    "restaurant",
+    "bar",
+    "cocktail",
+    "wine",
+    "coffee",
+    "pdf",
+    "sqlite",
+    "macos"
+  ]
+}

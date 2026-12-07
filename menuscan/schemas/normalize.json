@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "components", "item_preps"],
+        "properties": {
+          "ref": {"type": "string"},
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text", "role"],
+              "properties": {
+                "text": {"type": "string"},
+                "role": {"type": "string", "enum": ["ingredient", "garnish", "note"]},
+                "brand": {"type": ["string", "null"]},
+                "brand_kind": {"type": ["string", "null"], "enum": ["brand", "product", null]},
+                "generic": {"type": ["string", "null"]},
+                "generic_printed": {"type": ["boolean", "null"]},
+                "qualifier": {"type": ["string", "null"]},
+                "preps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["technique", "basis"],
+                    "properties": {
+                      "technique": {"type": "string"},
+                      "cue": {"type": ["string", "null"]},
+                      "basis": {"type": "string", "enum": ["stated", "implied", "inferred"]},
+                      "house_made": {"type": ["boolean", "null"]},
+                      "materials": {"type": "array", "items": {"type": "string"}}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "item_preps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["technique", "basis"],
+              "properties": {
+                "technique": {"type": "string"},
+                "cue": {"type": ["string", "null"]},
+                "basis": {"type": "string", "enum": ["stated", "implied", "inferred"]},
+                "house_made": {"type": ["boolean", "null"]}
+              }
+            }
+          },
+          "riff_on": {"type": ["string", "null"]},
+          "riff_cue": {"type": ["string", "null"]},
+          "dish": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}

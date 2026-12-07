@@ -1,0 +1,135 @@
+"""SQLite access: connection, schema init, small helpers. Stdlib only."""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from pathlib import Path
+
+PKG = Path(__file__).resolve().parent
+ROOT = PKG.parent
+SCHEMA = PKG / "schema.sql"
+
+
+def data_dir() -> Path:
+    """MENUSCAN_DATA if set; else <checkout>/data when it already exists (development); else ~/.menuscan, so an
+    installed copy (plugin, skill folder) never keeps the database inside its own, replaceable, directory."""
+    env = os.environ.get("MENUSCAN_DATA")
+    d = Path(env).expanduser() if env else ROOT / "data" if (ROOT / "data").is_dir() else Path.home() / ".menuscan"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def db_path() -> Path:
+    return Path(os.environ.get("MENUSCAN_DB", data_dir() / "menus.db"))
+
+
+def connect(path: str | Path | None = None, *, init: bool = True) -> sqlite3.Connection:
+    p = str(path or db_path())
+    con = sqlite3.connect(p, timeout=30, isolation_level=None)  # autocommit; use tx() for transactions
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    if p != ":memory:":
+        con.execute("PRAGMA journal_mode = WAL")
+        con.execute("PRAGMA synchronous = NORMAL")
+    if init:
+        init_db(con)
+    return con
+
+
+MIGRATIONS = [  # (table, column, DDL) added after a DB may already exist
+    ("page_extract", "version", "TEXT"),
+    ("observation", "extract", "TEXT CHECK (extract IS NULL OR json_valid(extract))"),
+    ("capture", "ref", "TEXT"),
+    ("visit", "venue_evidence", "TEXT CHECK (venue_evidence IS NULL OR json_valid(venue_evidence))"),
+    ("visit", "suggest", "TEXT CHECK (suggest IS NULL OR json_valid(suggest))"),
+    ("capture", "coverage_via", "TEXT CHECK (coverage_via IN ('user'))"),
+]
+INDEXES_AFTER = [
+    "CREATE UNIQUE INDEX IF NOT EXISTS capture_visit_ref ON capture(visit_id, ref) WHERE ref IS NOT NULL",
+]
+
+
+def migrate(con: sqlite3.Connection) -> None:
+    for table, col, ddl in MIGRATIONS:
+        cols = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+        if col not in cols:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+    for sql in INDEXES_AFTER:
+        con.execute(sql)
+
+
+def init_db(con: sqlite3.Connection) -> None:
+    con.executescript(SCHEMA.read_text())
+    migrate(con)
+    if not con.execute("SELECT 1 FROM item_type LIMIT 1").fetchone():
+        from .seed import registry
+        registry.load(con)
+    from . import kb
+    import hashlib
+    h = hashlib.sha256(kb.SEED.read_bytes()).hexdigest()[:16]
+    if con.execute("SELECT value FROM kv WHERE key = 'kb_seed'").fetchone() != (h,) and \
+            (con.execute("SELECT value FROM kv WHERE key = 'kb_seed'").fetchone() or [None])[0] != h:
+        kb.load_seed(con)  # idempotent: adds new seed rows, never removes learned ones
+        con.execute("INSERT OR REPLACE INTO kv(key, value) VALUES ('kb_seed', ?)", (h,))
+
+
+class tx:
+    """with tx(con): ...  -> BEGIN IMMEDIATE / COMMIT or ROLLBACK."""
+
+    def __init__(self, con: sqlite3.Connection):
+        self.con = con
+
+    def __enter__(self):
+        self.con.execute("BEGIN IMMEDIATE")
+        return self.con
+
+    def __exit__(self, exc_type, exc, tb):
+        self.con.execute("ROLLBACK" if exc_type else "COMMIT")
+        return False
+
+
+def one(con, sql, *args):
+    r = con.execute(sql, args).fetchone()
+    return r
+
+
+def val(con, sql, *args):
+    r = con.execute(sql, args).fetchone()
+    return None if r is None else r[0]
+
+
+def rows(con, sql, *args):
+    return con.execute(sql, args).fetchall()
+
+
+def insert(con, table: str, **cols) -> int:
+    cols = {k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v) for k, v in cols.items()}
+    keys = ", ".join(cols)
+    marks = ", ".join("?" for _ in cols)
+    cur = con.execute(f"INSERT INTO {table} ({keys}) VALUES ({marks})", tuple(cols.values()))
+    return cur.lastrowid
+
+
+def update(con, table: str, id_: int, **cols) -> None:
+    if not cols:
+        return
+    cols = {k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v) for k, v in cols.items()}
+    sets = ", ".join(f"{k} = ?" for k in cols)
+    con.execute(f"UPDATE {table} SET {sets} WHERE id = ?", (*cols.values(), id_))
+
+
+def rel(path: str | Path) -> str:
+    """Store paths relative to the data dir when inside it."""
+    p = Path(path).resolve()
+    try:
+        return str(p.relative_to(data_dir().resolve()))
+    except ValueError:
+        return str(p)
+
+
+def abspath(stored: str | None) -> Path | None:
+    if not stored:
+        return None
+    p = Path(stored)
+    return p if p.is_absolute() else data_dir() / p

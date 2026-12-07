@@ -1,0 +1,618 @@
+# Starter knowledge base. Loaded once into an empty DB (method='seed').
+# Syntax:  @kind starts a block. Indentation (2 spaces) = is_a the line above it.
+#          "Name | alias | alias" adds surface forms.   "= parent; parent" adds extra is_a parents (any kind).
+#          Brands/products with no "=" are deliberately uncategorised (multi-category houses).
+
+@ingredient
+spirit | spirits | liquor
+  gin | gins
+    london dry gin | london dry | dry gin
+    old tom gin | old tom
+    navy strength gin
+    genever | jenever | holland gin
+    sloe gin = liqueur
+  vodka
+  rum | rhum | ron
+    white rum | blanco rum | light rum | silver rum | plata rum
+    aged rum | añejo rum | gold rum | dark rum | reposado rum
+    overproof rum
+    jamaican rum
+    rhum agricole | agricole | agricole rhum
+    navy rum
+    spiced rum
+  cachaça | cachaca
+  clairin
+  agave spirit | agave
+    tequila
+      blanco tequila | tequila blanco | silver tequila | plata tequila
+      reposado tequila | tequila reposado
+      añejo tequila | tequila añejo | anejo tequila
+    mezcal | mescal
+      espadin mezcal | espadín
+    raicilla
+    bacanora
+  sotol
+  whiskey | whisky | whiskeys | whiskies
+    bourbon | bourbon whiskey
+    rye whiskey | rye | rye whisky
+    scotch whisky | scotch
+      single malt scotch | single malt scotch whisky
+      blended scotch | blended scotch whisky
+      islay scotch | peated scotch
+    single malt whisky | single malt
+    irish whiskey
+    japanese whisky | japanese whiskey
+    american whiskey
+    tennessee whiskey
+    indian whisky
+  brandy
+    cognac
+    armagnac
+    calvados = apple brandy
+    apple brandy
+      applejack
+    pisco
+    singani
+    eau de vie | eau-de-vie | fruit brandy
+      kirschwasser | kirsch
+      poire williams | pear eau de vie
+    grappa
+    brandy de jerez | spanish brandy
+    aguardiente
+  shochu | shōchū
+  awamori = shochu
+  soju
+  baijiu
+  aquavit | akvavit
+  absinthe
+  arrack | arak
+  non-alcoholic spirit | zero-proof spirit | na spirit | spirit alternative
+liqueur | liqueurs | cordial liqueur
+  amaro | amari | amer
+    fernet
+    alpine amaro
+    aperitivo | bitter aperitivo | red bitter | italian bitter
+  herbal liqueur
+    chartreuse | green chartreuse
+    genepy | génépi | genepi
+    strega
+    bénédictine | benedictine
+  orange liqueur
+    triple sec
+    curaçao | curacao | dry curaçao
+  maraschino liqueur | maraschino
+  elderflower liqueur
+  coffee liqueur
+  amaretto | almond liqueur
+  cream liqueur
+  melon liqueur
+  plum liqueur | umeshu = plum
+  cherry liqueur
+  falernum | velvet falernum
+  pastis | anise liqueur | ouzo
+  mastiha | mastic liqueur
+wine
+  sparkling wine | bubbles | sparkling
+    champagne
+    prosecco
+    cava
+    crémant | cremant
+    pét-nat | pet nat
+  red wine
+  white wine
+  # no bare 'rosé' alias: norm() strips accents, so it would swallow the flower 'rose'
+  rosé wine | rose wine
+  orange wine | skin-contact wine
+  fortified wine
+    sherry | jerez
+      fino sherry | fino
+      manzanilla sherry | manzanilla
+      amontillado sherry | amontillado
+      oloroso sherry | oloroso
+      palo cortado
+      pedro ximénez | px sherry | pedro ximenez
+    port | porto
+    madeira
+    marsala
+  aromatized wine
+    vermouth
+      dry vermouth | french vermouth
+      blanc vermouth | bianco vermouth | vermouth blanc | vermut blanco
+      sweet vermouth | rosso vermouth | italian vermouth | vermouth di torino | red vermouth
+    quinquina
+    americano = aromatized wine
+rice wine
+  sake | nihonshu
+  makgeolli
+beer
+  lager
+  pilsner | pils
+  ipa | india pale ale
+  pale ale
+  stout
+  sour beer
+  wheat beer | hefeweizen | witbier
+cider
+mead
+bitters
+  aromatic bitters
+  orange bitters
+  mole bitters
+modifier
+  syrup | simple syrup
+    orgeat
+    honey syrup
+    demerara syrup
+  cordial
+  shrub
+  acid | acid solution | citric acid | malic acid
+  saline | salt solution
+  soda | soda water | club soda | sparkling water
+  tonic | tonic water
+  ginger beer
+juice
+citrus
+  lemon | lemon juice
+  lime | lime juice
+  grapefruit | grapefruit juice
+  orange | orange juice
+  yuzu
+  blood orange
+  kumquat
+  bergamot
+fruit
+  apple | green apple
+  pear
+  pineapple
+  banana
+  strawberry
+  raspberry
+  cherry
+  peach
+  mango
+  passion fruit | passionfruit
+  guava
+  lychee
+  watermelon
+  cantaloupe | melon
+  coconut
+  pomegranate
+  fig
+  plum
+  grape
+  cranberry
+  soursop
+  tomato
+herb
+  mint
+  basil
+  shiso
+  cilantro
+  sage
+  thyme
+  rosemary
+  tarragon
+  verbena | lemon verbena
+  bay leaf | bay laurel
+edible flower | flower | flowers
+  rose | rose petal | rose petals
+  elderflower
+  hibiscus
+  lavender
+  jasmine
+  chamomile
+  orange blossom
+  violet
+spice
+  cinnamon
+  cardamom
+  nutmeg
+  vanilla
+  clove
+  pepper | black pepper
+  chili | chile | chilli
+  ginger
+  saffron
+  star anise
+dairy
+  milk
+  cream
+  butter
+  cheese
+    parmigiano reggiano | parmigiano | parmesan
+egg
+  egg white
+  whole egg
+  egg yolk
+tea
+  matcha
+  hojicha
+  oolong tea | oolong
+  jasmine tea
+  black tea
+  green tea
+coffee
+  espresso
+  cold brew
+cacao | chocolate | cocoa
+  chocolate bar
+honey
+sugar
+pasta
+  tagliatelle
+  pappardelle
+  spaghetti
+  rigatoni
+  bucatini
+  linguine
+  fettuccine
+  orecchiette
+  cavatelli
+  tortellini = filled pasta
+  agnolotti = filled pasta
+  ravioli = filled pasta
+  filled pasta
+  gnocchi
+meat
+  veal
+  beef
+  pork
+  lamb
+  chicken
+  duck
+seafood
+  fish
+  shellfish
+vegetable
+  mushroom | mushrooms
+  celery
+  cucumber
+  bell pepper
+  pumpkin
+  beet | beetroot
+  carrot
+  corn
+  fennel
+  potato | potatoes
+    potato skin | potato skins
+nut
+  almond
+  hazelnut
+  pistachio
+  walnut
+  macadamia
+  cashew
+seed
+  sesame
+  pepita | pumpkin seed
+plant milk
+  soy milk
+  oat milk
+  almond milk
+raisin
+# Basic food categories: model answers ("pico de gallo is a sauce") need something to attach to.
+water | still water
+oil | oils
+  olive oil | extra virgin olive oil | evoo
+  sesame oil
+  chili oil | chile oil | chilli oil
+vinegar
+  balsamic vinegar | balsamic
+  rice vinegar | rice wine vinegar | brown rice vinegar
+  sherry vinegar
+  apple cider vinegar | cider vinegar
+condiment | condiments
+  sauce | sauces
+    pesto
+    aioli
+    soy sauce | shoyu
+    hot sauce
+  dressing
+    vinaigrette
+  mustard
+  brine | pickle brine | olive brine
+  miso
+  salt | sea salt | flaky salt
+bread | breads
+  roll | rolls | bread roll | bread rolls
+  sourdough
+  brioche
+  focaccia
+  tortilla | tortillas
+grain | grains
+  rice
+  oat | oats
+biscuit | biscuits | cookie | cookies
+cracker | crackers
+carbon dioxide | co2
+
+@course
+course
+  appetizer | starter | antipasto | antipasti | small plate | small plates
+  first course | primo | primi | primi piatti
+  main course | main | mains | entrée | secondo | secondi | secondi piatti
+  side | sides | contorno | contorni
+  dessert | desserts | dolce | dolci | sweets
+  snack | snacks | bar snacks
+
+@dish
+dish | dishes
+  salad | salads
+  soup | soups
+  stew
+  sandwich | sandwiches
+    burger | burgers | hamburger
+      cheeseburger
+  pizza
+    calzone
+  pie | pies
+  dumpling | dumplings
+  porridge
+  crisps | potato crisps | potato chips
+  tartare
+  crudo
+  fritter | fritters
+    croquette | croquettes
+
+@technique
+technique
+  house-made | homemade | house made | made in house
+  infusion | infused | infuse | steeped
+  fat-washing | fat washed | fat-washed | fatwashed
+  clarification | clarified
+    milk clarification | milk punch | milk-clarified | milk washed | milk-washed
+    agar clarification
+    centrifuge clarification | centrifuged
+  distillation | distilled | distillate | redistilled
+    rotary evaporation | rotovap | rotovapped
+  fermentation | fermented
+    lacto-fermentation | lacto | lacto-fermented | lactofermented
+  barrel aging | barrel-aged | barrel aged | cask aged
+  carbonation | carbonated | force carbonated
+  smoking | smoked
+  sous vide
+  oleo saccharum | oleo
+  acid adjustment | acid-adjusted | acid adjusted
+  freezing | frozen
+  pickling | pickled
+  roasting | roasted
+  toasting | toasted
+  brown butter
+  cold brewing | cold brew
+  coffee processing
+    washed process | washed | fully washed
+      thermal shock washed | thermal shock = washed process
+    natural process | natural | dry processed
+    honey process | honey | pulped natural
+    anaerobic fermentation | anaerobic = fermentation
+    carbonic maceration = fermentation
+
+@descriptor
+flavor
+  sweet
+  sour
+  bitter
+  salty
+  umami
+  spicy
+  fruity
+  floral
+  herbal
+  smoky
+  creamy
+  refreshing
+  boozy
+  tangy
+  citrusy
+  nutty
+
+@brand
+Beefeater = london dry gin
+Tanqueray = london dry gin
+Bombay Sapphire | Bombay = london dry gin
+Hendrick's | Hendricks = gin
+Plymouth = gin
+No. 3 | No. 3 London Dry Gin = london dry gin
+Fords | Fords Gin | Ford's = london dry gin
+Sipsmith = london dry gin
+Grey Goose = vodka
+Belvedere = vodka
+Ketel One = vodka
+Tito's | Titos = vodka
+Absolut = vodka
+Bacardí | Bacardi = rum
+Mount Gay = rum
+Wray & Nephew = overproof rum; jamaican rum
+Appleton | Appleton Estate = jamaican rum
+Smith & Cross = jamaican rum
+El Dorado = aged rum
+Plantation = rum
+Ron Zacapa | Zacapa = aged rum
+Diplomático | Diplomatico = aged rum
+Brugal = rum
+Lemon Hart = rum
+Rhum J.M | Rhum JM | J.M = rhum agricole
+Clément | Clement = rhum agricole
+Leblon = cachaça
+Patrón | Patron = tequila
+Altos | Olmeca Altos = tequila
+Arette = tequila
+Tromba = tequila
+Lalo = tequila
+Don Fulano = tequila
+Fortaleza = tequila
+Cimarron = tequila
+Siete Leguas = tequila
+Del Maguey = mezcal
+Legendario Domingo = mezcal
+Derrumbes = mezcal
+Siete Misterios = mezcal
+Montelobos = mezcal
+Banhez = mezcal
+Old Forester = bourbon
+Old Grand-Dad | Old Grand Dad = bourbon
+Buffalo Trace = bourbon
+Maker's Mark | Makers Mark = bourbon
+Rittenhouse = rye whiskey
+Sazerac Rye = rye whiskey
+Laird's | Lairds = apple brandy
+Johnnie Walker = blended scotch
+Monkey Shoulder = scotch whisky
+Compass Box = scotch whisky
+Laphroaig = islay scotch; single malt scotch
+Bowmore = islay scotch; single malt scotch
+Caol Ila = islay scotch; single malt scotch
+Ardbeg = islay scotch; single malt scotch
+Lagavulin = islay scotch; single malt scotch
+Bruichladdich = single malt scotch
+Port Charlotte = islay scotch; single malt scotch
+Highland Park = single malt scotch
+Talisker = single malt scotch
+Springbank = single malt scotch
+Oban = single malt scotch
+Balvenie | The Balvenie = single malt scotch
+Macallan | The Macallan = single malt scotch
+Aberlour = single malt scotch
+Glenfiddich = single malt scotch
+Glenlivet | The Glenlivet = single malt scotch
+Ledaig = single malt scotch
+Kilkerran = single malt scotch
+Redbreast = irish whiskey
+Jameson = irish whiskey
+Amrut = indian whisky
+Suntory Toki = japanese whisky
+Nikka = japanese whisky
+Hibiki = japanese whisky
+Suntory Haku = vodka
+D'Ussé | DUsse = cognac
+Pierre Ferrand = cognac
+Hennessy = cognac
+La Diablada = pisco
+Suyo = pisco
+Barsol = pisco
+Singani 63 = singani
+Seedlip = non-alcoholic spirit
+Campari = aperitivo
+Aperol = aperitivo
+Cappelletti = aperitivo
+Select Aperitivo = aperitivo
+Cynar = amaro
+Averna = amaro
+Montenegro | Amaro Montenegro = amaro
+Braulio = alpine amaro
+Lucano | Amaro Lucano = amaro
+Ramazzotti = amaro
+Fernet-Branca | Fernet Branca = fernet
+Branca Menta = fernet
+Green Chartreuse = herbal liqueur
+Yellow Chartreuse = herbal liqueur
+St-Germain | St. Germain | St Germain = elderflower liqueur
+Cointreau = orange liqueur
+Grand Marnier = orange liqueur
+Pierre Ferrand Dry Curaçao = curaçao
+Cocchi Americano = americano
+Cocchi Rosa = americano
+Lillet = quinquina
+Dolin Dry = dry vermouth
+Dolin Blanc = blanc vermouth
+Punt e Mes = sweet vermouth
+Carpano Antica | Carpano Antica Formula = sweet vermouth
+Cocchi Vermouth di Torino = sweet vermouth
+Angostura = aromatic bitters
+Peychaud's | Peychauds = aromatic bitters
+Midori = melon liqueur
+Disaronno = amaretto
+Luxardo Maraschino = maraschino liqueur
+Kahlúa | Kahlua = coffee liqueur
+Mr Black = coffee liqueur
+Strega = strega
+Bénédictine D.O.M. = bénédictine
+Velvet Falernum = falernum
+Perrier = soda
+Topo Chico = soda
+Fever-Tree = tonic
+Dolin
+Luxardo
+Nardini
+Empirical | Empirical Spirits
+St. George | St George | St. George Spirits
+Wild Turkey
+Knob Creek
+Suntory
+Cocchi
+Rhine Hall
+Forthave
+Martini & Rossi
+
+@drink
+cocktail | cocktails | mixed drink
+  sour | sours
+    whiskey sour | whisky sour
+    gin sour
+    pisco sour
+    amaretto sour
+    daiquiri
+    margarita
+    gimlet
+    sidecar
+    bees knees
+    clover club
+    pegu club
+    last word
+    paper plane
+    penicillin
+    corpse reviver no 2 | corpse reviver 2 | corpse reviver
+    aviation
+    jack rose
+    caipirinha
+    cosmopolitan
+    bramble
+  stirred drink | stirred
+    martini | dry martini
+      vesper
+      gibson
+      dirty martini
+    manhattan
+      rob roy
+    negroni
+      boulevardier
+      old pal
+      white negroni
+    old fashioned
+      sazerac
+      vieux carre
+    martinez
+    hanky panky
+    la louisiane
+  highball | highballs
+    tom collins | collins
+    gin and tonic | g and t
+    paloma
+    moscow mule | mule
+    dark n stormy | dark and stormy
+    mojito
+    americano
+    spritz | aperol spritz
+    french 75
+    ranch water
+    cuba libre
+  fizz
+    ramos gin fizz | ramos fizz
+    gin fizz
+  tiki drink | tiki
+    mai tai
+    zombie
+    jungle bird
+    painkiller
+    pina colada
+    navy grog
+  flip
+  julep
+    mint julep
+  punch
+  hot drink
+    irish coffee
+    hot toddy
+  espresso martini
+  bloody mary
+  michelada
