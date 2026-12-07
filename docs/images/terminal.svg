@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1085" height="556" viewBox="0 0 1085 556" role="img" aria-label="menuscan terminal demo">
+<title>menuscan · a real first run on 3 photos (140 s, shown 12× faster) · later queries on the full history · visit dates hidden</title>
+<defs><filter id="blur" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter></defs>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:12.5px;white-space:pre;fill:#d4d4d4}
+.k{fill:#f5f5f5} .p{fill:#7ee787} .c{fill:#8b949e;font-style:italic} .h{fill:#79c0ff} .w{fill:#e3b341}
+.s{fill:#f0a35e;font-weight:600} .o{fill:#c9d1d9} .mask{fill:#6e7681} .t{fill:#8b949e;font-size:11.5px}
+@keyframes a0{0%,1.821%{clip-path:inset(0 100% 0 0);opacity:1}5.765%{clip-path:inset(0 0 0 0);opacity:1}63.344%{clip-path:inset(0 0 0 0);opacity:1}63.374%,100%{opacity:0}}
+.a0{animation:a0 32.96s steps(1,end) infinite;animation-timing-function:linear}
+@keyframes a1{0%,6.706%{opacity:0}6.709%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a1{animation:a1 32.96s linear infinite}
+@keyframes a2{0%,6.919%{opacity:0}6.922%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a2{animation:a2 32.96s linear infinite}
+@keyframes a3{0%,6.921%{opacity:0}6.924%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a3{animation:a3 32.96s linear infinite}
+@keyframes a4{0%,6.921%{opacity:0}6.924%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a4{animation:a4 32.96s linear infinite}
+@keyframes a5{0%,6.921%{opacity:0}6.924%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a5{animation:a5 32.96s linear infinite}
+@keyframes a6{0%,6.921%{opacity:0}6.924%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a6{animation:a6 32.96s linear infinite}
+@keyframes a7{0%,6.921%{opacity:0}6.924%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a7{animation:a7 32.96s linear infinite}
+@keyframes a8{0%,8.739%{opacity:0}8.742%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a8{animation:a8 32.96s linear infinite}
+@keyframes a9{0%,8.739%{opacity:0}8.742%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a9{animation:a9 32.96s linear infinite}
+@keyframes a10{0%,12.664%{opacity:0}12.667%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a10{animation:a10 32.96s linear infinite}
+@keyframes a11{0%,12.800%{opacity:0}12.803%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a11{animation:a11 32.96s linear infinite}
+@keyframes a12{0%,28.309%{opacity:0}28.312%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a12{animation:a12 32.96s linear infinite}
+@keyframes a13{0%,28.369%{opacity:0}28.373%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a13{animation:a13 32.96s linear infinite}
+@keyframes a14{0%,28.309%{opacity:0}28.312%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a14{animation:a14 32.96s linear infinite}
+@keyframes a15{0%,28.311%{opacity:0}28.314%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a15{animation:a15 32.96s linear infinite}
+@keyframes a16{0%,28.311%{opacity:0}28.314%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a16{animation:a16 32.96s linear infinite}
+@keyframes a17{0%,28.311%{opacity:0}28.314%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a17{animation:a17 32.96s linear infinite}
+@keyframes a18{0%,28.314%{opacity:0}28.317%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a18{animation:a18 32.96s linear infinite}
+@keyframes a19{0%,28.314%{opacity:0}28.317%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a19{animation:a19 32.96s linear infinite}
+@keyframes a20{0%,35.938%{opacity:0}35.941%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a20{animation:a20 32.96s linear infinite}
+@keyframes a21{0%,35.938%{opacity:0}35.941%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a21{animation:a21 32.96s linear infinite}
+@keyframes a22{0%,42.100%{opacity:0}42.103%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a22{animation:a22 32.96s linear infinite}
+@keyframes a23{0%,42.161%{opacity:0}42.164%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a23{animation:a23 32.96s linear infinite}
+@keyframes a24{0%,42.103%{opacity:0}42.106%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a24{animation:a24 32.96s linear infinite}
+@keyframes a25{0%,46.958%{opacity:0}46.961%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a25{animation:a25 32.96s linear infinite}
+@keyframes a26{0%,49.689%{clip-path:inset(0 100% 0 0);opacity:1}53.634%{clip-path:inset(0 0 0 0);opacity:1}63.344%{clip-path:inset(0 0 0 0);opacity:1}63.374%,100%{opacity:0}}
+.a26{animation:a26 32.96s steps(1,end) infinite;animation-timing-function:linear}
+@keyframes a27{0%,54.241%{opacity:0}54.244%,63.344%{opacity:1}63.374%,100%{opacity:0}}
+.a27{animation:a27 32.96s linear infinite}
+@keyframes a28{0%,64.861%{opacity:0}64.864%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a28{animation:a28 32.96s linear infinite}
+@keyframes a29{0%,67.289%{clip-path:inset(0 100% 0 0);opacity:1}71.234%{clip-path:inset(0 0 0 0);opacity:1}99.848%{clip-path:inset(0 0 0 0);opacity:1}99.879%,100%{opacity:0}}
+.a29{animation:a29 32.96s steps(1,end) infinite;animation-timing-function:linear}
+@keyframes a30{0%,71.537%{opacity:0}71.540%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a30{animation:a30 32.96s linear infinite}
+@keyframes a31{0%,71.749%{opacity:0}71.752%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a31{animation:a31 32.96s linear infinite}
+@keyframes a32{0%,71.962%{opacity:0}71.965%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a32{animation:a32 32.96s linear infinite}
+@keyframes a33{0%,72.174%{opacity:0}72.177%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a33{animation:a33 32.96s linear infinite}
+@keyframes a34{0%,72.387%{opacity:0}72.390%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a34{animation:a34 32.96s linear infinite}
+@keyframes a35{0%,72.599%{opacity:0}72.602%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a35{animation:a35 32.96s linear infinite}
+@keyframes a36{0%,72.811%{opacity:0}72.814%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a36{animation:a36 32.96s linear infinite}
+@keyframes a37{0%,73.024%{opacity:0}73.027%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a37{animation:a37 32.96s linear infinite}
+@keyframes a38{0%,73.236%{opacity:0}73.239%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a38{animation:a38 32.96s linear infinite}
+@keyframes a39{0%,73.449%{opacity:0}73.452%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a39{animation:a39 32.96s linear infinite}
+@keyframes a40{0%,79.123%{clip-path:inset(0 100% 0 0);opacity:1}81.854%{clip-path:inset(0 0 0 0);opacity:1}99.848%{clip-path:inset(0 0 0 0);opacity:1}99.879%,100%{opacity:0}}
+.a40{animation:a40 32.96s steps(1,end) infinite;animation-timing-function:linear}
+@keyframes a41{0%,81.854%{opacity:0}81.857%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a41{animation:a41 32.96s linear infinite}
+@keyframes a42{0%,82.066%{opacity:0}82.069%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a42{animation:a42 32.96s linear infinite}
+@keyframes a43{0%,82.279%{opacity:0}82.282%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a43{animation:a43 32.96s linear infinite}
+@keyframes a44{0%,82.491%{opacity:0}82.494%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a44{animation:a44 32.96s linear infinite}
+@keyframes a45{0%,82.704%{opacity:0}82.707%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a45{animation:a45 32.96s linear infinite}
+@keyframes a46{0%,82.916%{opacity:0}82.919%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a46{animation:a46 32.96s linear infinite}
+@keyframes a47{0%,83.129%{opacity:0}83.132%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a47{animation:a47 32.96s linear infinite}
+@keyframes a48{0%,83.341%{opacity:0}83.344%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a48{animation:a48 32.96s linear infinite}
+@keyframes a49{0%,83.553%{opacity:0}83.556%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a49{animation:a49 32.96s linear infinite}
+@keyframes a50{0%,83.766%{opacity:0}83.769%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a50{animation:a50 32.96s linear infinite}
+@keyframes a51{0%,83.978%{opacity:0}83.981%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a51{animation:a51 32.96s linear infinite}
+@keyframes a52{0%,84.191%{opacity:0}84.194%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a52{animation:a52 32.96s linear infinite}
+@keyframes a53{0%,84.403%{opacity:0}84.406%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a53{animation:a53 32.96s linear infinite}
+@keyframes a54{0%,84.615%{opacity:0}84.618%,99.848%{opacity:1}99.879%,100%{opacity:0}}
+.a54{animation:a54 32.96s linear infinite}
+</style>
+<rect x="0.5" y="0.5" width="1084" height="555" rx="10" fill="#0d1117" stroke="#30363d"/>
+<circle cx="20" cy="17" r="5.5" fill="#ff5f57"/><circle cx="38" cy="17" r="5.5" fill="#febc2e"/><circle cx="56" cy="17" r="5.5" fill="#28c840"/>
+<text x="542" y="21" text-anchor="middle" class="t">menuscan · a real first run on 3 photos (140 s, shown 12× faster) · later queries on the full history · visit dates hidden</text>
+<g class="a0" style="clip-path:inset(0 100% 0 0)"><text x="18" y="58.5" class="k"><tspan class="p">$ </tspan>menuscan ingest death-and-co --venue &quot;Death &amp; Co&quot; --no-web</text></g>
+<text x="18" y="76.0" class="h a1" opacity="0">1/6 intake</text>
+<text x="18" y="93.5" class="o a2" opacity="0">  + photo      winter-1.heic   1p  (exif <tspan class="mask">░░░░-░░-░░T░░:░░:░░</tspan>)</text>
+<text x="18" y="111.0" class="o a3" opacity="0">  + photo      winter-2.heic   1p  (exif <tspan class="mask">░░░░-░░-░░T░░:░░:░░</tspan>)</text>
+<text x="18" y="128.5" class="o a4" opacity="0">  + photo      winter-3.heic   1p  (exif <tspan class="mask">░░░░-░░-░░T░░:░░:░░</tspan>)</text>
+<text x="18" y="146.0" class="h a5" opacity="0">2/6 group</text>
+<text x="18" y="163.5" class="o a6" opacity="0">  visit 1: 3 file(s) <tspan class="mask">░░░░-░░-░░T░░:░░</tspan> GPS | winter-1.heic, winter-2.heic, winter-3.heic</text>
+<text x="18" y="181.0" class="h a7" opacity="0">3/6 triage</text>
+<text x="18" y="198.5" class="o a8" opacity="0">  visit 1: 2 menu(s), pages: 3 menu</text>
+<text x="18" y="216.0" class="h a9" opacity="0">4/6 extract</text>
+<text x="18" y="233.5" class="o a10" opacity="0">  page 1: image ok  [1/3]</text>
+<text x="18" y="251.0" class="o a11" opacity="0">  page 2: image ok  [2/3]</text>
+<text x="18" y="268.5" class="w a12" opacity="0">  page 3: text needs review: [&quot;item 8 &#x27;SNOWGLOBE MARTINI&#x27;: ingredients_text &#x27;no. 3 london dry gin / dry vermouth / apple brandy / menthe &#x27;</text>
+<text x="18" y="286.0" class="o a13" opacity="0"> is not copied exactly from its lines&quot;]  [3/3]</text>
+<text x="18" y="303.5" class="h a14" opacity="0">5/6 venues</text>
+<text x="18" y="321.0" class="o a15" opacity="0">  visit 1: Death &amp; Co (flag, new venue)</text>
+<text x="18" y="338.5" class="h a16" opacity="0">6/6 persist</text>
+<text x="18" y="356.0" class="o a17" opacity="0">  capture 1: menu 1 (new) cocktail WINTER 2026 / 2027 — 12 items</text>
+<text x="18" y="373.5" class="w a18" opacity="0">  capture 2: menu 2 (new) cocktail SEASON&#x27;S GREETINGS — 11 items, 1 need review</text>
+<text x="18" y="391.0" class="h a19" opacity="0">normalize</text>
+<text x="18" y="408.5" class="o a20" opacity="0">  normalized 23 observations: 23 by model in 3 call(s), 0 copied from an identical earlier sighting, 0 without text to split</text>
+<text x="18" y="426.0" class="h a21" opacity="0">resolve</text>
+<text x="18" y="443.5" class="o a22" opacity="0">  resolved 11 from the printed name, 9 by model knowledge, 0 by web (Haiku), 0 by web (Sonnet); 21 left (21 not yet looked up on the web: </text>
+<text x="18" y="461.0" class="o a23" opacity="0">`menuscan resolve --max-web N`)</text>
+<text x="18" y="478.5" class="s a24" opacity="0">SUMMARY {&quot;files&quot;: 3, &quot;captures&quot;: 2, &quot;items&quot;: 23, &quot;needs_review&quot;: 1, &quot;model_calls&quot;: 11, &quot;cost_usd_equiv&quot;: 0.1198, &quot;seconds&quot;: 140.0, …}</text>
+<text x="18" y="496.0" class="c a25" opacity="0"># same folder again: every answer is cached, so nothing is re-read or re-billed</text>
+<g class="a26" style="clip-path:inset(0 100% 0 0)"><text x="18" y="513.5" class="k"><tspan class="p">$ </tspan>menuscan ingest death-and-co --venue &quot;Death &amp; Co&quot; --no-web --quiet</text></g>
+<text x="18" y="531.0" class="s a27" opacity="0">SUMMARY {&quot;files&quot;: 3, &quot;new_files&quot;: 0, &quot;items&quot;: 23, &quot;model_calls&quot;: 0, &quot;cost_usd_equiv&quot;: 0, &quot;seconds&quot;: 0.0, …}</text>
+<text x="18" y="58.5" class="c a28" opacity="0"># later, after also reading the spring PDF and an earlier visit: ask the database</text>
+<g class="a29" style="clip-path:inset(0 100% 0 0)"><text x="18" y="76.0" class="k"><tspan class="p">$ </tspan>menuscan uses shochu --type cocktail</text></g>
+<text x="18" y="93.5" class="o a30" opacity="0">venue | menu | item | seen | printed_as | via | site | observation_id</text>
+<text x="18" y="111.0" class="o a31" opacity="0">Death &amp; Co | SEASON&#x27;S GREETINGS | POLAR ESPRESSO | <tspan class="mask">░░░░-░░-░░</tspan> | fichiko silhouette shochu | shochu | generic | 3034</text>
+<text x="18" y="128.5" class="o a32" opacity="0">Death &amp; Co | Seasonal cocktail menu | BURNER PHONE | 2026-06-10 | Daiyame Shochu | shochu | generic | 2571</text>
+<text x="18" y="146.0" class="o a33" opacity="0">Death &amp; Co | Seasonal cocktail menu | BURNER PHONE | <tspan class="mask">░░░░-░░-░░</tspan> | Daiyame Shochu | shochu | generic | 2911</text>
+<text x="18" y="163.5" class="o a34" opacity="0">Death &amp; Co | Seasonal cocktail menu | DOUBLE AGENT | <tspan class="mask">░░░░-░░-░░</tspan> | rihei ginger shochu | shochu | generic | 3023</text>
+<text x="18" y="181.0" class="o a35" opacity="0">Death &amp; Co | Seasonal cocktail menu | LIMOUSINE RIDE | <tspan class="mask">░░░░-░░-░░</tspan> | mugi hokka barley shochu | shochu | generic | 3026</text>
+<text x="18" y="198.5" class="o a36" opacity="0">Death &amp; Co | Seasonal cocktail menu | PAPER WASP | 2026-06-10 | Hi &amp; Hello Pineapple Chamomile Shochu | shochu | generic | 2569</text>
+<text x="18" y="216.0" class="o a37" opacity="0">Death &amp; Co | Seasonal cocktail menu | PAPER WASP | <tspan class="mask">░░░░-░░-░░</tspan> | Hi &amp; Hello Pincapple Chamomile Shochu | shochu | generic | 2909</text>
+<text x="18" y="233.5" class="o a38" opacity="0">Death &amp; Co | Seasonal cocktail menu | TRIP UPSTATE | <tspan class="mask">░░░░-░░-░░</tspan> | yokka koji awamori | awamori | generic | 3019</text>
+<text x="18" y="251.0" class="o a39" opacity="0">(8 rows; `menuscan show item &lt;observation_id&gt;` for the full item)</text>
+<g class="a40" style="clip-path:inset(0 100% 0 0)"><text x="18" y="268.5" class="k"><tspan class="p">$ </tspan>menuscan changes 5</text></g>
+<text x="18" y="286.0" class="o a41" opacity="0">Death &amp; Co — Seasonal cocktail menu (menu 5)</text>
+<text x="18" y="303.5" class="o a42" opacity="0"></text>
+<text x="18" y="321.0" class="o a43" opacity="0">2026-06-10 &#x27;SPRING/SUMMER 2026&#x27; (capture 102, full) -&gt; <tspan class="mask">░░░░-░░-░░</tspan> &#x27;LIGHT &amp; PLAYFUL&#x27; (capture 107, unknown)</text>
+<text x="18" y="338.5" class="o a44" opacity="0">  (newer capture is not known to be the full menu: missing items are not_seen, not removed; `menuscan coverage 107 full` if it was)</text>
+<text x="18" y="356.0" class="o a45" opacity="0">  not_seen  BEHISTUN SCRIPT</text>
+<text x="18" y="373.5" class="o a46" opacity="0">  not_seen  COAST RIDER</text>
+<text x="18" y="391.0" class="o a47" opacity="0">  not_seen  DON MEMO</text>
+<text x="18" y="408.5" class="o a48" opacity="0">  not_seen  PRETTY POSTURE</text>
+<text x="18" y="426.0" class="o a49" opacity="0">  price     EIGHT LIMB DAIQUTRI  19 -&gt; 20</text>
+<text x="18" y="443.5" class="o a50" opacity="0">  price     NATIVE LION  19 -&gt; 20</text>
+<text x="18" y="461.0" class="o a51" opacity="0">  price     ROSALIE  20 -&gt; 21</text>
+<text x="18" y="478.5" class="o a52" opacity="0">  text      CONCRETE SECONDS  now: Pasubio Blueberry Amaro, Fennel, Vanilla, Blanc Vermouth, Sparkling Wine 19</text>
+<text x="18" y="496.0" class="o a53" opacity="0">  text      STEPPING RAZOR  now: Wild Turkey 101 Rye, Laphroaig 10 Year Single Malt, Cantaloupe, Pepita Orgeat, Jamaican Jerk Bitters 23</text>
+<text x="18" y="513.5" class="o a54" opacity="0">  text      ‘GATLIN’ GUN  now: Orange Sorbet, Nixta Licor de Elote, Holiday Vodka, Cordusio Aperetif, Sparkling Wine, White Soy 22</text>
+</svg>
