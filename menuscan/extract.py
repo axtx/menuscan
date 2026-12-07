@@ -21,7 +21,7 @@ QUOTES = str.maketrans({"‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "
                         "“": '"', "”": '"', "„": '"', "«": '"', "»": '"', "–": "-", "—": "-", "−": "-", "‐": "-",
                         "­": "", " ": " ", " ": " "})
 ITEM_STRINGS = ("name", "ingredients_text", "description")
-VALIDATOR_REV = "6"
+VALIDATOR_REV = "7"
 
 
 def _hash(*parts: str) -> str:
@@ -66,6 +66,31 @@ def contains(hay: str, needle: str) -> bool:
 
 
 PRICEISH = re.compile(r"^[\$€£¥฿]?\d+([.,/]\d+)*[kK]?$|^(mp|sgd|usd|thb|idr|hkd|rm|rp)$", re.I)
+PAGE_NO_LINE = re.compile(r"^(?:page|pg\.?|p\.?)?\s*[-–—·•|]?\s*(\d{1,4})\s*[-–—·•|]?$", re.I)
+
+
+def page_number_lines(lines: list[dict], printed_page_no) -> set[int]:
+    """Lines that hold only the page's printed page number (from triage): "55", "- 55 -", "p. 55"."""
+    want = re.sub(r"\D", "", str(printed_page_no or "")).lstrip("0")
+    if not want:
+        return set()
+    out = set()
+    for l in lines:
+        m = PAGE_NO_LINE.match((l.get("fix") or l["text"]).strip())
+        if m and m.group(1).lstrip("0") == want:
+            out.add(l["line_no"])
+    return out
+
+
+def apart(line: dict, others: list[dict], line_h: float | None) -> bool:
+    """True if `line` sits well away from all of `others` (more than 1.5 line heights above or below every one).
+    Without boxes there is no way to tell, so it counts as apart."""
+    if line.get("y") is None or line.get("h") is None or not line_h or not others:
+        return True
+    if any(o.get("y") is None or o.get("h") is None for o in others):
+        return True
+    gap = min(max(o["y"] - (line["y"] + line["h"]), line["y"] - (o["y"] + o["h"])) for o in others)
+    return gap > 1.5 * line_h
 
 
 def _strip_tail_price(t: str) -> str:
@@ -266,6 +291,9 @@ def validate(res: dict, lines: list[dict], ctx: dict, *, allow_fixes: bool) -> l
     if ctx.get("price_note"):
         note_prices.add(fold(ctx["price_note"]))
     price_note = bool(note_prices)
+    page_no_lines = page_number_lines(lines, ctx.get("printed_page_no"))
+    heights = sorted(l["h"] for l in lines if l.get("h"))
+    line_h = heights[len(heights) // 2] if heights else None
     for i, it in enumerate(items):
         label = f"item {i + 1} {it.get('name', '')!r}"
         ls = it.get("lines") or []
@@ -276,6 +304,12 @@ def validate(res: dict, lines: list[dict], ctx: dict, *, allow_fixes: bool) -> l
         if not ls:
             probs.append(f"{label}: no lines cited")
             continue
+        # a booklet's page number in the margin is not the nearest drink's price ("55" on page 55); a bare price
+        # printed on its own line right next to the item is kept
+        for n in ls:
+            if n in page_no_lines and apart(by_no[n], [by_no[k] for k in ls if k not in page_no_lines], line_h):
+                probs.append(f"{label}: L{n} {text_of(n)!r} is the page's printed page number, not part of the item "
+                             f"or its price; leave it out of the item and list it in ignored_lines")
         for n in ls:
             if n in used and used[n] != i and not shares_line(text_of(n), items[used[n]].get("name"), it.get("name")):
                 probs.append(f"{label}: L{n} is also used by item {used[n] + 1}")
@@ -386,6 +420,11 @@ def extract_page(con, page_id: int, ctx: dict, *, run_id=None, dry_run: bool = F
                            con=con, run_id=run_id, subject=f"page {page_id}", rung=rung, dry_run=dry_run)
         except llm.RateLimited:
             raise
+        except llm.DryRun as e:
+            # stop at the first call that would cost, and store nothing: a half-finished ladder saved under the
+            # current version would make the next real run take the page as done
+            log(f"    page {page_id} {rung}: {e}")
+            return best["result"] if best else {}
         except llm.LLMError as e:
             log(f"    page {page_id} {rung}: {e}")
             problems = (problems or []) + [f"previous attempt failed: {str(e)[:120]}"]

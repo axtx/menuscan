@@ -76,7 +76,11 @@ database: verbatim text, structured items, a knowledge base and change history. 
   - >= 90% of content lines must be accounted for, and every price-looking line attached.
   - Rev 6: a dot leader plus price may sit inside a span. Two items may share a line when OCR joined columns and
     their names sit in separate parts of it. A dot leader with no price read is a problem.
-  - Bumping `VALIDATOR_REV` re-validates stored answers for free; only failures are re-extracted.
+  - Rev 7: a line that is only the page's printed page number (triage `printed_page_no`) may not be part of an
+    item, unless it sits within 1.5 line heights of the item's other lines (a price on its own line).
+  - Bumping `VALIDATOR_REV` re-validates stored answers for free; only failures are re-extracted. A page whose
+    stored answer changes re-files its capture on that run, without `--force`.
+  - `--dry-run` stops at the first uncached call and stores no extraction.
   - Pages that still fail after Sonnet are re-run on every `--force`.
 - PDF pages use the text layer when it has >= 15 chars, else OCR of a 2400 px render.
   - A layer with fragments ("Negr oni", "wit h", "3 2") is checked against OCR of the render. >= 3 words that exist

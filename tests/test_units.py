@@ -108,6 +108,45 @@ class ValidatorTests(unittest.TestCase):
         res["items"][0]["prices"] = [{"text": "24"}]  # not on its lines and not the note's price
         self.assertTrue(any("price '24'" in p for p in extract.validate(res, self.lines("Pear & Birch", "22 per cocktail.", "55"), {}, allow_fixes=False)))
 
+    def test_page_number_is_not_a_price(self):
+        def boxed(*rows):  # (text, y) with one line height of 0.025
+            return [{"line_no": i, "text": t, "conf": 1.0, "fix": None, "x": 0.6, "y": y, "w": 0.2, "h": 0.025}
+                    for i, (t, y) in enumerate(rows, 1)]
+        page = boxed(("Pear & Birch", 0.67), ("pear, birch syrup, lemon", 0.72), ("22 per cocktail.", 0.91), ("41", 0.91))
+        res = {"items": [{"lines": [1, 2, 4], "name": "Pear & Birch", "name_line": 1, "type": "cocktail",
+                          "ingredients_text": "pear, birch syrup, lemon", "prices": [{"text": "41"}]}],
+               "sections": [], "ignored_lines": [],
+               "menu_text": [{"kind": "price_note", "lines": [3], "price": "22", "applies_to": "all"}]}
+        probs = extract.validate(json.loads(json.dumps(res)), page, {"printed_page_no": "41"}, allow_fixes=False)
+        self.assertEqual(len(probs), 1)
+        self.assertIn("L4 '41' is the page's printed page number", probs[0])
+        # unknown page number: nothing to compare with, the answer stands
+        self.assertEqual(extract.validate(json.loads(json.dumps(res)), page, {}, allow_fixes=False), [])
+        # the corrected answer: the number is ignored, the drink inherits the footer price
+        res["items"][0].update(lines=[1, 2], prices=[])
+        res["ignored_lines"] = [4]
+        self.assertEqual(extract.validate(json.loads(json.dumps(res)), page, {"printed_page_no": "p. 41"}, allow_fixes=False), [])
+        # a bare price printed on its own line right under the drink is a price, even when it equals the page number
+        page = boxed(("Pear & Birch", 0.67), ("pear, birch syrup, lemon", 0.70), ("41", 0.73))
+        res = {"items": [{"lines": [1, 2, 3], "name": "Pear & Birch", "name_line": 1, "type": "cocktail",
+                          "ingredients_text": "pear, birch syrup, lemon", "prices": [{"text": "41"}]}],
+               "sections": [], "ignored_lines": [], "menu_text": []}
+        self.assertEqual(extract.validate(res, page, {"printed_page_no": "41"}, allow_fixes=False), [])
+        self.assertEqual(extract.page_number_lines(boxed(("- 41 -", 0.95), ("41.50", 0.5), ("Page 41", 0.02)), "41"), {1, 3})
+
+    def test_dry_run_stores_nothing(self):
+        # a dry run stops at the first uncached call (empty cache: no model is ever started) and must not save a
+        # half-finished ladder, or the next real run would take the page as done
+        con = db.connect(":memory:")
+        con.execute("INSERT INTO asset(id, kind, path, sha256) VALUES (1, 'text', 'x.txt', 'h1')")
+        con.execute("INSERT INTO page(id, asset_id, page_no, text_source) VALUES (1, 1, 1, 'pasted')")
+        con.execute("INSERT INTO line(page_id, line_no, text) VALUES (1, 1, 'Pear & Birch 22')")
+        logged = []
+        res = extract.extract_page(con, 1, {"item_type": "cocktail"}, dry_run=True, log=logged.append)
+        self.assertEqual(res, {})
+        self.assertIsNone(con.execute("SELECT 1 FROM page_extract WHERE page_id = 1").fetchone())
+        self.assertTrue(any("dry-run" in x for x in logged))
+
 
 class MergeTests(unittest.TestCase):
     def cand(self, name, asset, cut=False, length=10, conf=1.0, page_no=1):

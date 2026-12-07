@@ -1,6 +1,6 @@
 {
   "name": "menuscan",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Read menus from photos, PDFs, documents, web pages, links or text into a local, searchable database; ask what venues serve, which drinks use an ingredient, and what changed between visits. macOS only.",
   "author": {
     "name": "axtx",

@@ -34,6 +34,10 @@ class RateLimited(LLMError):
     pass
 
 
+class DryRun(LLMError):
+    """A dry run reached a call that is not in the cache."""
+
+
 def claude_bin() -> str:
     """MENUSCAN_CLAUDE, else the usual install places, else whatever `claude` the caller's PATH finds."""
     import shutil
@@ -91,7 +95,7 @@ def call(stage: str, task: str, *, system: str, schema: dict, model: str = "haik
         if hit:
             return json.loads(hit["response"])
     if dry_run:
-        raise LLMError(f"dry-run: would call {model}/{effort} for {stage} {subject or ''}")
+        raise DryRun(f"dry-run: would call {model}/{effort} for {stage} {subject or ''}")
 
     work = db.data_dir() / "work"
     work.mkdir(parents=True, exist_ok=True)

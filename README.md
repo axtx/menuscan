@@ -109,7 +109,10 @@ A cocktail booklet with no price next to the drinks, and a paragraph instead of 
 - *"Seedlip Spice is infused with juniper berry and wormwood"* becomes an **infusion** of Seedlip Spice, which the
   knowledge base files as a non-alcoholic spirit.
 - *"a milk punch treatment, without the lactose"* becomes **milk clarification** of the whole drink.
-- Spans are kept verbatim, even OCR's misread opening quote in "‹Merlot'".
+- The **55** in the page's corner is the booklet's page number. A drink that claims it as its price is sent back
+  to be read again, this time with the photo, because triage already noted the page number.
+- OCR read the opening quote as "‹", as in the screenshot. The OCR line itself never changes; reading the page
+  with the photo stored the correction ("‘Merlot'") beside it.
 
 ### 4. What changed since last time
 

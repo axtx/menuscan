@@ -52,18 +52,24 @@ def page_jobs(con, visit_id: int, force: bool = False) -> list[tuple[int, dict]]
         for i, (r, pt) in enumerate(pages, 1):
             ctx = {"venue": ven, "menu_kind": m.get("kind", "other"), "title": m.get("title"),
                    "page_index": i, "page_count": len(pages), "file": r["orig_name"],
-                   "item_type": pt.get("item_type") or "other", "role": r["role"], "menu_ref": ref}
+                   "item_type": pt.get("item_type") or "other", "role": r["role"], "menu_ref": ref,
+                   "printed_page_no": pt.get("printed_page_no")}  # for the validator only, not the task text
             jobs.append((r["page_id"], ctx))
     return jobs
 
 
-def _extract_worker(page_id: int, ctx: dict, run_id: int, dry_run: bool, force: bool, log) -> tuple[int, str]:
+def _extract_worker(page_id: int, ctx: dict, run_id: int, dry_run: bool, force: bool, log) -> tuple[int, str, bool]:
+    """Returns (page id, status line, whether the stored extraction changed)."""
     con = db.connect(init=False)
     try:
+        before = db.val(con, "SELECT result FROM page_extract WHERE page_id = ?", page_id)
         extract.extract_page(con, page_id, ctx, run_id=run_id, dry_run=dry_run, force=force, log=log)
-        r = db.one(con, "SELECT rung, ok, problems FROM page_extract WHERE page_id = ?", page_id)
+        r = db.one(con, "SELECT rung, ok, problems, version, result FROM page_extract WHERE page_id = ?", page_id)
+        changed = bool(r and r["result"]) and (before is None or json.loads(before) != json.loads(r["result"]))
+        if dry_run and (not r or r["version"] != extract.version()):
+            return page_id, "dry run: needs a model call", False
         return page_id, (f"{r['rung']} ok" if r and r["ok"] else
-                         f"{r['rung'] if r else '?'} needs review: {(json.loads(r['problems'])[:1] if r else '')}")
+                         f"{r['rung'] if r else '?'} needs review: {(json.loads(r['problems'])[:1] if r else '')}"), changed
     finally:
         con.close()
 
@@ -116,10 +122,13 @@ def ingest(paths: list[str], *, venue_name: str | None = None, dry_run: bool = F
         log("4/6 extract")
         jobs = [(pid, ctx) for vid in visit_ids for pid, ctx in page_jobs(con, vid, force)]
         done = 0
+        changed_pages: set[int] = set()  # re-extracted with a different answer (e.g. after a validator change)
         with ThreadPoolExecutor(max_workers=workers) as ex:
             futs = {ex.submit(_extract_worker, pid, ctx, run_id, dry_run, force, log): pid for pid, ctx in jobs}
             for f in as_completed(futs):
-                pid, status = f.result()
+                pid, status, changed = f.result()
+                if changed:
+                    changed_pages.add(pid)
                 done += 1
                 log(f"  page {pid}: {status}  [{done}/{len(jobs)}]")
         summary["pages_extracted"] = len(jobs)
@@ -141,7 +150,9 @@ def ingest(paths: list[str], *, venue_name: str | None = None, dry_run: bool = F
             taken: set[int] = set()
             for m in tri.get("menus") or []:
                 exists = db.val(con, "SELECT id FROM capture WHERE visit_id = ? AND ref = ?", vid, m["menu_ref"])
-                if exists and not force:
+                stale = exists and any(r["page_id"] in changed_pages for r in
+                                       db.rows(con, "SELECT page_id FROM capture_page WHERE capture_id = ?", exists))
+                if exists and not force and not stale:
                     captures.append(exists)
                     taken.add(db.val(con, "SELECT menu_id FROM capture WHERE id = ?", exists))
                     continue
