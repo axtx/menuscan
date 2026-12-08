@@ -18,6 +18,13 @@ MENUSCAN_API_TOKEN=$(openssl rand -hex 24) menuscan api --host 0.0.0.0 --port 87
 
 - If `MENUSCAN_API_TOKEN` is set, every endpoint except `/v1/health` needs `Authorization: Bearer <token>`.
 - Listening on anything other than a loopback address without a token is refused at startup.
+- Without a token, a POST that a browser sends from another website is refused with `403`, so a page you visit
+  can't send jobs or venue answers to your Mac. A POST counts as one when it carries `Sec-Fetch-Site: cross-site`,
+  or an `Origin` whose host is not loopback (`Origin: null` included).
+  - Pages served from `localhost` or `127.0.0.1`, on any port, are allowed.
+  - curl and scripts send neither header, so they are not affected.
+- There is no CORS support. The service answers no preflight (`OPTIONS`), so pages on other origins can't call it,
+  with or without a token.
 - There is no TLS. On a network, put it behind something that adds TLS (Tailscale, a reverse proxy), or keep it on
   127.0.0.1.
 
@@ -35,7 +42,7 @@ Send either `multipart/form-data` (handy with curl) or `application/json`.
 | date | `YYYY-MM-DD` | when the menu was seen (else EXIF / file time / today for URLs) |
 | group | `"one"` (default) or `"auto"` | `one`: everything in the job is one place, one sitting. `auto`: let menuscan group by time and place |
 | web | bool, default `false` | allow web lookups for unknown brands and ingredients (costs plan usage) |
-| max_web | int | cap on those lookups (≤ the server's `--max-web`) |
+| max_web | int | cap on those lookups: default 10, at most the server's `--max-web`. A negative number counts as 0 |
 | place_lookup | bool, default `true` | allow Apple Maps lookups of a photo's GPS position when no venue name is found |
 | follow_links | bool, default `true` | for web pages, also read linked menu PDFs and images |
 | client | string | your label for the job, shown back in results |
@@ -62,8 +69,10 @@ job = json.load(urllib.request.urlopen(req, timeout=1900))
 ```
 
 Errors are JSON, `{"error": "..."}`:
-- `400`: bad input. This includes a non-http URL, a bad date, or nothing to read.
+- `400`: bad input. This includes a non-http URL, a bad date, a `max_web` that is not an integer, an invalid
+  `Content-Length`, or nothing to read.
 - `401`: missing or wrong bearer token.
+- `403`: a POST from a browser page on another site, when no token is set (see [Auth](#auth)).
 - `404`: no such job, visit, venue or route.
 - `405`: the route exists but not for this method.
 - `413`: the body is over 300 MB.
@@ -104,6 +113,11 @@ Errors are JSON, `{"error": "..."}`:
 
 - `status` is one of `queued`, `running` (with a `log_tail`), `done` or `failed` (with `error`). A job whose inputs
   all failed is `failed`. A job where some URLs failed lists them under `errors` and still returns what it read.
+- URLs are fetched when the job runs, not when it is accepted. A URL on a loopback, private or link-local address
+  (`localhost`, `192.168.x.x`, `169.254.x.x`, ...) is refused, and so is a redirect to one. The job is still
+  accepted with `202`, and the refusal shows in `errors`, for example
+  `refusing to fetch non-public address (192.168.0.10)`. To read menus from your own network, start the service
+  with `MENUSCAN_ALLOW_PRIVATE_URLS=1`.
 - `captures` are read live from the database, so they reflect later fixes such as a venue answer or a merge. The item
   shape is the same as `menuscan export`.
 - `cost_usd_equiv` is plan usage at API prices, not a charge.

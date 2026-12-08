@@ -64,6 +64,10 @@ A web page is read as text, along with up to 8 menu PDFs or images it links to. 
 JavaScript, or sits behind a login (Instagram, some ordering sites), can come back empty. If that happens, ask for
 a screenshot or the PDF instead.
 
+Links to this Mac or the local network (`localhost`, `192.168.x.x` and similar) are refused, and the `SUMMARY` says
+`refusing to fetch non-public address`. Ask for the file or a screenshot instead. `MENUSCAN_ALLOW_PRIVATE_URLS=1`
+lifts the refusal; set it only when the user asks for it.
+
 ## 3. Report
 
 From the `SUMMARY` line, tell the user:

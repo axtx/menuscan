@@ -214,7 +214,8 @@ curl -H 'Content-Type: application/json' -d '{"urls": ["https://example.com/menu
 ```
 
 Jobs run one at a time on your Mac and use your Claude plan's usage. Set `MENUSCAN_API_TOKEN` to require a bearer
-token; it is mandatory before the service will listen on a network address. Details: [docs/API.md](docs/API.md).
+token; it is mandatory before the service will listen on a network address. Without a token, it refuses POSTs that
+a browser sends from another website (`403`); curl and scripts are not affected. Details: [docs/API.md](docs/API.md).
 
 ## Cost
 
@@ -242,7 +243,9 @@ charges.
     session is saved;
   - with a reduced environment (HOME, USER, SHELL, TMPDIR, locale and a fixed PATH), so it uses your Claude Code login
     and never an API key.
-- `menuscan import` downloads the pages, PDFs and images you give it (http and https only, at most 40 MB each).
+- `menuscan import` downloads the pages, PDFs and images you give it (http and https only, at most 40 MB each). It
+  refuses loopback, private and link-local addresses, redirects included; `MENUSCAN_ALLOW_PRIVATE_URLS=1` allows
+  them.
 - `menuscan serve` (a local browser) and `menuscan api` (an HTTP job service) listen on 127.0.0.1 unless you pass
   `--host`. Off loopback, `api` refuses to start without a bearer token.
 - No telemetry: menuscan sends nothing to its author or to any server of its own.
