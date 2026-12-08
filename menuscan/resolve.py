@@ -67,8 +67,15 @@ def apply(con, ent, r: dict, tier: str, model: str) -> bool:
     source = url if method == "web" else model
     conf = round(min(0.99, float(r.get("confidence") or 0.8)), 2)
     eid = ent["id"]
-    # kind correction (a "product" that is really a brand, an "ingredient" that is a product ...)
     new_kind = r.get("kind")
+    kind = new_kind if new_kind in RESOLVE_KINDS else ent["kind"]
+    chain = [c.strip() for c in r.get("is_a") or [] if kb.norm(c) and kb.norm(c) != kb.norm(ent["name"])]
+    idx = next((i for i, c in enumerate(chain) if kb.best(con, c, CATEGORY_KINDS)), None) if chain else None
+    if chain and idx is None:
+        return False  # nothing in the chain connects to the KB: don't mutate kind or grow a disconnected tree
+    if not chain and kind not in ("brand",):
+        return False  # only a multi-category brand may stay without a category
+    # kind correction (a "product" that is really a brand, an "ingredient" that is a product ...)
     if new_kind in RESOLVE_KINDS and new_kind != ent["kind"]:
         try:
             con.execute("UPDATE entity SET kind = ? WHERE id = ?", (new_kind, eid))
@@ -77,22 +84,15 @@ def apply(con, ent, r: dict, tier: str, model: str) -> bool:
             if other:
                 kb.merge_entity(con, other["id"], eid)
                 eid = other["id"]
-    kind = new_kind if new_kind in RESOLVE_KINDS else ent["kind"]
     if r.get("canonical"):
         kb.add_alias(con, eid, r["canonical"], method, source=source, conf=conf)
-    chain = [c.strip() for c in r.get("is_a") or [] if kb.norm(c) and kb.norm(c) != kb.norm(ent["name"])]
-    if chain:
-        idx = next((i for i, c in enumerate(chain) if kb.best(con, c, CATEGORY_KINDS)), None)
-        if idx is None:
-            return False  # nothing in the chain connects to the KB: don't grow a disconnected tree
+    if chain and idx is not None:
         prev = eid
         for c in chain[:idx]:  # new, more specific categories under a known one
             cid, _ = kb.ensure(con, _family_kind(kind), c, status="ok", method=method, source=source)
             kb.add_rel(con, prev, "is_a", cid, method, conf, source)
             prev = cid
         kb.add_rel(con, prev, "is_a", kb.best(con, chain[idx], CATEGORY_KINDS)["id"], method, conf, source)
-    elif kind not in ("brand",):
-        return False  # only a multi-category brand may stay without a category
     if r.get("made_by") and kind == "product" and kb.norm(r["made_by"]) != kb.norm(ent["name"]):
         bid, _ = kb.ensure(con, "brand", r["made_by"].strip(), status="ok", method=method, source=source)
         kb.add_rel(con, eid, "made_by", bid, method, conf, source)
@@ -213,7 +213,7 @@ def resolve_queue(con, *, run_id=None, dry_run: bool = False, web: bool = True, 
     --no-web run or the web cap skipped) is worked through by `menuscan resolve`.
     retry: after the KB gained categories (a seed edit), give unresolved and not_found terms the free name tier
     and the cheap model tier again. Web tiers already tried are not repeated."""
-    if retry:
+    if retry and not dry_run:
         with db.tx(con):
             kinds = ",".join("?" * len(RESOLVE_KINDS))
             for r in con.execute(f"SELECT id, tried FROM entity WHERE status IN ('stub','not_found') AND kind IN ({kinds})",
@@ -226,6 +226,13 @@ def resolve_queue(con, *, run_id=None, dry_run: bool = False, web: bool = True, 
         return [t for t in queue(con, lim) if scope is None or t["entity_id"] in scope]
 
     stats = {"queued": len(q()), "name": 0}
+    if dry_run:
+        todo_model = [t for t in q() if "model" not in t["tried"]]
+        cap = max(0, DEFAULT_MAX_WEB if max_web is None else max_web) if web else 0
+        todo_web = [t for t in q() if "web" not in t["tried"] and t["mentions"] > 0][:cap] if web else []
+        stats.update(dry_run=True, would_model=len(todo_model), would_web=len(todo_web))
+        log(f"  resolve dry-run: {len(todo_model)} term(s) for model tier, up to {len(todo_web)} for web")
+        return stats
     with db.tx(con):
         for t in q():
             if "name" not in t["tried"] and t["kind"] in ("product", "brand", "ingredient"):
@@ -233,11 +240,12 @@ def resolve_queue(con, *, run_id=None, dry_run: bool = False, web: bool = True, 
     todo = [t for t in q() if "model" not in t["tried"]]
     stats["model"] = _run_tier(con, todo, "model", "haiku", (), MODEL_BATCH, run_id=run_id, dry_run=dry_run, log=log)
     if web:
-        cap = DEFAULT_MAX_WEB if max_web is None else max_web
+        cap = max(0, DEFAULT_MAX_WEB if max_web is None else max_web)
         todo = [t for t in q() if "web" not in t["tried"] and t["mentions"] > 0][:cap]  # no paid lookup for unused terms
         stats["web"] = _run_tier(con, todo, "web", "haiku", ("WebSearch",), 1, run_id=run_id, dry_run=dry_run, log=log)
+        rem = max(0, cap - len(todo))
         todo = sorted([t for t in q() if "web" in t["tried"] and "web_sonnet" not in t["tried"]
-                       and t["mentions"] > 0], key=lambda t: -t["mentions"])[:min(max_sonnet, cap)]
+                       and t["mentions"] > 0], key=lambda t: -t["mentions"])[:min(max(0, max_sonnet), rem)]
         stats["web_sonnet"] = _run_tier(con, todo, "web_sonnet", "sonnet", ("WebSearch",), 1, run_id=run_id,
                                         dry_run=dry_run, log=log)
     with db.tx(con):  # also after a --no-web --retry: terms whose web tiers were already spent go back to not_found

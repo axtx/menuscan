@@ -35,7 +35,8 @@ def _t(s: str | None):
     if not s:
         return None
     try:
-        return dt.datetime.fromisoformat(s)
+        t = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return t.replace(tzinfo=None)
     except ValueError:
         return None
 

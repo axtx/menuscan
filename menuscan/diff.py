@@ -22,6 +22,7 @@ SELECT 'price', i.id, i.name, s.serve, pa.price_verbatim, pb.price_verbatim
   LEFT JOIN price pa ON pa.observation_id = a.id AND pa.serve = s.serve
   LEFT JOIN price pb ON pb.observation_id = b.id AND pb.serve = s.serve
  WHERE pa.amount_x100 IS NOT pb.amount_x100 OR pa.kind IS NOT pb.kind
+    OR pa.currency IS NOT pb.currency OR pa.volume_ml IS NOT pb.volume_ml
 UNION ALL
 SELECT 'text', i.id, i.name, NULL, a.text_verbatim, b.text_verbatim
   FROM a JOIN b ON b.item_id = a.item_id JOIN item i ON i.id = a.item_id WHERE a.text_key <> b.text_key

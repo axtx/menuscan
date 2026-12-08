@@ -262,6 +262,11 @@ def normalize_captures(con, capture_ids: list[int], *, run_id=None, dry_run: boo
                            WHERE o.capture_id IN ({marks}) {'' if force else 'AND o.normalized_at IS NULL'}
                            ORDER BY o.capture_id, o.seq""", *capture_ids)
     stats = {"observations": len(obs), "copied": 0, "model_items": 0, "no_text": 0, "dropped_spans": 0}
+    if dry_run:
+        todo_n = sum(1 for o in obs if needs_model(o, payload(o)))
+        stats.update(dry_run=True, would_model_items=todo_n, would_batches=(todo_n + BATCH - 1) // BATCH)
+        log(f"  normalize dry-run: {todo_n} observation(s) in {stats['would_batches']} batch(es)")
+        return stats
     with db.tx(con):
         for cid in capture_ids:
             link_sections(con, cid)

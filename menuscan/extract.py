@@ -16,12 +16,12 @@ import unicodedata
 from . import db, llm, ocr
 from .seed import registry
 
-LADDER = [("text", "haiku", "low", False), ("image", "haiku", "low", True), ("sonnet", "sonnet", "low", True)]
+LADDER = [("text", "haiku", "low", False), ("image", "haiku", "low", True), ("sonnet", "sonnet", "medium", True)]
 QUOTES = str.maketrans({"‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'", "‹": "'", "›": "'", "`": "'", "´": "'",
                         "“": '"', "”": '"', "„": '"', "«": '"', "»": '"', "–": "-", "—": "-", "−": "-", "‐": "-",
                         "­": "", " ": " ", " ": " "})
 ITEM_STRINGS = ("name", "ingredients_text", "description")
-VALIDATOR_REV = "7"
+VALIDATOR_REV = "9"
 
 
 def _hash(*parts: str) -> str:
@@ -67,6 +67,25 @@ def contains(hay: str, needle: str) -> bool:
 
 PRICEISH = re.compile(r"^[\$€£¥฿]?\d+([.,/]\d+)*[kK]?$|^(mp|sgd|usd|thb|idr|hkd|rm|rp)$", re.I)
 PAGE_NO_LINE = re.compile(r"^(?:page|pg\.?|p\.?)?\s*[-–—·•|]?\s*(\d{1,4})\s*[-–—·•|]?$", re.I)
+_MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+          r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?")
+DATE_BIT = re.compile(rf"\b\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH}(?:,?\s+\d{{4}})?(?![\w])"
+                      rf"|\b{_MONTH}\s+\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?(?![\w])"
+                      rf"|\b{_MONTH}\s+\d{{4}}(?![\w])", re.I)
+YEAR = re.compile(r"\b(?:18|19|20)\d{2}\b")
+CURRENCY = re.compile(r"[$€£¥₩฿]|\b(?:USD|SGD|THB|IDR|HKD|Rp|RM|Tk)\b")
+
+
+def unattached_price_text(t: str) -> bool:
+    """A line with words and a trailing price that should belong to an item. Dates ("1 Jun 2031 - 31 Aug 2031",
+    "until 31 March"), page-number lines ("Page 12") and short lines ending in a year ("Est. 1923") end in a
+    number too, but are not prices. A longer line keeps its year as a possible price (yen without the sign)."""
+    if PAGE_NO_LINE.match(t.strip()):
+        return False
+    t = DATE_BIT.sub(" ", t)
+    if not CURRENCY.search(t) and ocr.letters(t) < 8:
+        t = YEAR.sub(" ", t)
+    return ocr.letters(t) >= 3 and bool(ocr.PRICE_RE.search(t))
 
 
 def page_number_lines(lines: list[dict], printed_page_no) -> set[int]:
@@ -80,6 +99,21 @@ def page_number_lines(lines: list[dict], printed_page_no) -> set[int]:
         if m and m.group(1).lstrip("0") == want:
             out.add(l["line_no"])
     return out
+
+
+def in_margin(line: dict) -> bool:
+    """In the top 8% or bottom 10% of the page, where page numbers sit. False without a box."""
+    y, h = line.get("y"), line.get("h")
+    return y is not None and h is not None and (y < 0.08 or y + h > 0.90)
+
+
+def hidden_page_numbers(lines: list[dict], printed_page_no) -> set[int]:
+    """Page-number lines left out of the extraction task: they hold only the printed page number and every such
+    line sits in the top or bottom margin. If the same number also stands alone mid-page, triage may have taken a
+    price for the page number (seen: 19, 21, 23, 25 on a booklet), so nothing is hidden and the validator decides."""
+    by_no = {l["line_no"]: l for l in lines}
+    found = page_number_lines(lines, printed_page_no)
+    return found if found and all(in_margin(by_no[n]) for n in found) else set()
 
 
 def apart(line: dict, others: list[dict], line_h: float | None) -> bool:
@@ -100,7 +134,7 @@ def _strip_tail_price(t: str) -> str:
     return " ".join(w)
 
 
-LEADER = re.compile(r"\s*(?:[.…·•_]\s?){2,}\s*(?:[$€£¥]?\d+(?:[.,]\d+)?(?![\w]))?\s*")
+LEADER = re.compile(r"\s*(?:[.…·•_]\s?){2,}\s*(?:(?:HK\$|S\$|A\$|NT\$|NZ\$|C\$|Rp|RM|[$€£¥₩฿])?\s*\d+(?:[.,]\d+)?[kK]?(?![\w]))?\s*")
 
 
 def strip_leaders(t: str) -> str:
@@ -161,9 +195,9 @@ def near_fix(words: list[tuple[str, int]], needle: str) -> list[tuple[int, str, 
 
 
 def start_rung_for(con, page_id: int) -> str:
-    """Photo pages whose OCR is weak start on the image rung: the text rung happily copies OCR misreads
-    ("Iime", "Ium") and still validates. Measured in Phase 0: Vision line confidence is quantized
-    (0.3 / 0.5 / 1.0); clean photos average >= 0.85, chalkboards and dim shots 0.63-0.69."""
+    """Photo pages whose OCR is weak or likely has joined multi-column lines start on the image rung: the text
+    rung happily copies OCR misreads ("Iime", "Ium") and still validates. Measured in Phase 0: Vision line
+    confidence is quantized (0.3 / 0.5 / 1.0); clean photos average >= 0.85, chalkboards and dim shots 0.63-0.69."""
     page = db.one(con, "SELECT text_source, image_path, role FROM page WHERE id = ?", page_id)
     if not page or page["text_source"] != "vision_ocr" or not page["image_path"]:
         return "text"
@@ -171,6 +205,11 @@ def start_rung_for(con, page_id: int) -> str:
         return "image"  # display type: OCR reads "Elegant" as "Flegant" at full confidence
     r = db.one(con, "SELECT avg(conf) AS c, avg(conf < 0.5) AS low, count(*) AS n FROM line WHERE page_id = ?", page_id)
     if r["n"] and (r["c"] < 0.8 or r["low"] > 0.25):
+        return "image"
+    # Wide OCR boxes carrying multiple price-like tokens usually mean Vision joined two columns into one line.
+    wide = db.rows(con, "SELECT text FROM line WHERE page_id = ? AND w > 0.72", page_id)
+    joined = sum(1 for row in wide if len(re.findall(r"(?:^|\s)[$€£¥฿]?\d{1,4}(?:[.,]\d{1,2})?(?=\s|$)", row["text"])) >= 2)
+    if joined >= 2:
         return "image"
     return "text"
 
@@ -199,6 +238,14 @@ TYPE_HINTS = {
              "producer \"Domaine Arnaud\", country \"France\"; grapes [\"Sauvignon Blanc\"], wine "
              "\"Valle Alto Reserva\"; vintage when a year is printed. Glass and bottle prices are separate prices "
              "with their printed labels."),
+    "food": ("Food dish names often wrap onto a second line before the price or description (e.g. \"Roast Chicken "
+             "Cacciatore\" / \"With Olives & Rosemary\"). Keep the full dish name in `name` when the continuation "
+             "is part of the title; put separate ingredient lists in `ingredients_text` and prose in `description`."),
+    "coffee": ("For coffee, extract printed origin_country, region, farm, producer, variety [array], process, "
+               "altitude_masl, roast and roaster into `fields`, and tasting/flavor notes into `notes`."),
+    "spirit": ("For spirits poured neat or by the bottle, keep age statements and expression names in `name` "
+               "(e.g. \"Yamazaki 12 Year\"). Multiple pour prices (e.g. \"1oz / 2oz\" or \"18/34\") are separate "
+               "entries in `prices` with their printed labels if shown."),
 }
 
 
@@ -224,7 +271,9 @@ def build_task(con, ctx: dict, lines: list[dict], *, image: str | None, problems
         t += [f"- {p}" for p in problems[:25]]
     t.append("")
     t.append("Lines:")
-    t.append(ocr.render_for_model(lines))
+    # the page number in the margin is left out, so it can never become a price; the validator counts it as read
+    hidden = hidden_page_numbers(lines, ctx.get("printed_page_no"))
+    t.append(ocr.render_for_model([l for l in lines if l["line_no"] not in hidden], use_fix=False))
     return "\n".join(t)
 
 
@@ -265,7 +314,7 @@ def validate(res: dict, lines: list[dict], ctx: dict, *, allow_fixes: bool) -> l
                 probs.append(f"L{f['line']}: fix rewrites the line instead of correcting OCR")
                 continue
             fixes[f["line"]] = new
-    text_of = lambda n: fixes.get(n, by_no[n].get("fix") or by_no[n]["text"]) if n in by_no else ""
+    text_of = lambda n: fixes.get(n, by_no[n]["text"]) if n in by_no else ""
 
     implicit: list[tuple[int, str, str]] = []
 
@@ -353,14 +402,25 @@ def validate(res: dict, lines: list[dict], ctx: dict, *, allow_fixes: bool) -> l
             probs.append(f"section {s.get('name')!r} not found on L{s.get('line')}")
     accounted = set(used)
     accounted |= {s.get("line") for s in res.get("sections") or []}
+    hidden = hidden_page_numbers(lines, ctx.get("printed_page_no"))
+    accounted |= hidden  # left out of the task as the page number
     for m in res.get("menu_text") or []:
         accounted |= set(m.get("lines") or [])
         if m.get("kind") == "price_note" and m.get("price"):
-            joined = " ".join(text_of(n) for n in m.get("lines") or [] if n in by_no)
+            ls = [n for n in m.get("lines") or [] if n in by_no]
+            joined = " ".join(text_of(n) for n in ls)
+            first = (m.get("lines") or ["?"])[0]
+            # a bare price can head a section ("Hot Infusions" then "4.5") or the whole menu ("£31"); only a plain
+            # integer for the whole menu that sits in the margin (or has no box) looks like a page number
+            menu_wide = str(m.get("applies_to") or "all").strip().lower() == "all"
             if not contains(joined, m["price"]):
                 probs.append(f"price_note price {m['price']!r} not found on its lines")
-            elif ocr.letters(joined) < 3:
-                probs.append(f"price_note on L{(m.get('lines') or ['?'])[0]} is a bare number (page number?), not a price note")
+            elif set(ls) & hidden or (menu_wide and set(ls) & page_no_lines):
+                probs.append(f"price_note on L{first} is the page's printed page number, not a price note")
+            elif (menu_wide and re.fullmatch(r"\d{1,3}", joined.strip())
+                  and all(by_no[n].get("y") is None or in_margin(by_no[n]) for n in ls)):
+                probs.append(f"price_note on L{first} is a bare number for the whole menu in the page margin "
+                             f"(page number?), not a price note")
     ignored = set(res.get("ignored_lines") or [])
     accounted |= ignored
     content = [l for l in lines if ocr.letters(l["text"]) >= 2 or any(ch.isdigit() for ch in l["text"])]
@@ -368,7 +428,7 @@ def validate(res: dict, lines: list[dict], ctx: dict, *, allow_fixes: bool) -> l
     if len(missing) > max(1, int(0.1 * len(content))):
         probs.append(f"lines not accounted for: {', '.join('L%d' % n for n in missing[:20])}")
     for n in sorted(ignored | set(missing)):
-        if n in by_no and ocr.letters(text_of(n)) >= 8 and ocr.PRICE_RE.search(text_of(n)) and n not in used:
+        if n in by_no and n not in used and unattached_price_text(text_of(n)):
             probs.append(f"L{n} {text_of(n)[:40]!r} looks like part of an item (text + price) but is not in one")
     if not items and ctx.get("role") == "menu" and len(content) >= 6:
         probs.append("no items extracted from a page that looks like a menu")
@@ -400,7 +460,7 @@ def extract_page(con, page_id: int, ctx: dict, *, run_id=None, dry_run: bool = F
                 return res
     image = str(db.abspath(page["image_path"])) if page["image_path"] else None
     # no image (pasted text, URL text): Haiku on the text, then Sonnet on the text
-    rungs = LADDER if image else [LADDER[0], ("sonnet", "sonnet", "low", False)]
+    rungs = LADDER if image else [LADDER[0], ("sonnet", "sonnet", "medium", False)]
     names = [r[0] for r in rungs]
     if start_rung is None:
         start_rung = start_rung_for(con, page_id)
@@ -414,10 +474,12 @@ def extract_page(con, page_id: int, ctx: dict, *, run_id=None, dry_run: bool = F
     system = llm.load_prompt("extract")
     for rung, model, effort, with_image in rungs:
         task = build_task(con, ctx, lines, image=image if with_image else None, problems=problems)
+        cache_task = build_task(con, ctx, lines, image="<page_image>" if with_image else None, problems=problems)
         try:
             res = llm.call("extract", task, system=system, schema=schema, model=model, effort=effort,
                            tools=("Read",) if with_image else (), images=(image,) if with_image else (),
-                           con=con, run_id=run_id, subject=f"page {page_id}", rung=rung, dry_run=dry_run)
+                           con=con, run_id=run_id, subject=f"page {page_id}", rung=rung, dry_run=dry_run,
+                           cache_task=cache_task)
         except llm.RateLimited:
             raise
         except llm.DryRun as e:

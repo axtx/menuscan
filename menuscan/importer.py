@@ -15,9 +15,12 @@ from __future__ import annotations
 
 import hashlib
 import html.parser
+import ipaddress
 import json
+import os
 import plistlib
 import re
+import socket
 import sys
 import time
 import urllib.parse
@@ -116,13 +119,43 @@ def menu_links(base: str, page: str, limit: int = 8) -> list[str]:
     return sorted(rank, key=lambda u: rank[u])[:limit]
 
 
-def fetch(url: str) -> tuple[bytes, str]:
-    """http(s) only (never file:// or other schemes), at most 40 MB."""
-    if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
+def _check_public_url(url: str) -> None:
+    """Validate http(s) scheme and refuse loopback/private/link-local targets (SSRF guard)."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https"):
         raise ValueError(f"only http(s) URLs are fetched: {url[:80]}")
+    if os.environ.get("MENUSCAN_ALLOW_PRIVATE_URLS") == "1":
+        return
+    host = parts.hostname
+    if not host:
+        raise ValueError(f"missing host in URL: {url[:80]}")
+    try:
+        infos = socket.getaddrinfo(host, parts.port or (443 if parts.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    except OSError as e:
+        raise ValueError(f"could not resolve host {host}: {e}") from None
+    for _, _, _, _, sockaddr in infos:
+        ip = ipaddress.ip_address(sockaddr[0])
+        if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+            raise ValueError(f"refusing to fetch non-public address ({host})")
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check_public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch(url: str) -> tuple[bytes, str]:
+    """http(s) only (never file:// or private/loopback IPs, including redirects), at most 40 MB."""
+    _check_public_url(url)
+    opener = urllib.request.build_opener(_SafeRedirect())
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        if int(r.headers.get("Content-Length") or 0) > FETCH_MAX:
+    with opener.open(req, timeout=30) as r:
+        try:
+            clen = int(r.headers.get("Content-Length") or 0)
+        except ValueError:
+            clen = 0
+        if clen > FETCH_MAX:
             raise ValueError("larger than 40 MB")
         body = r.read(FETCH_MAX + 1)
         if len(body) > FETCH_MAX:
@@ -138,7 +171,10 @@ def save_download(body: bytes, ctype: str, url: str) -> Path:
     if "pdf" in ctype or body[:5] == b"%PDF-":
         ext = ".pdf"
     elif ctype.startswith("image/"):
-        ext = "." + ctype.split("/")[1].split(";")[0].strip().replace("jpeg", "jpg").replace("svg+xml", "svg")
+        raw_sub = ctype.split("/", 1)[1].split(";", 1)[0].strip().lower()
+        raw_sub = raw_sub.replace("jpeg", "jpg").replace("svg+xml", "svg")
+        clean_sub = re.sub(r"[^a-z0-9]+", "", raw_sub)[:10]
+        ext = f".{clean_sub}" if clean_sub else ".bin"
     else:
         ext = Path(name).suffix.lower() if Path(name).suffix.lower() in LINK_IMG else ".bin"
     d = imports_dir() / "url" / digest
@@ -295,6 +331,11 @@ def _lines_for_menu(menu: dict) -> tuple[list[str], dict]:
 
 
 def import_structured(con, data: dict, *, origin: Path | None = None, web: bool = True, max_web=None, log=print) -> dict:
+    with db.write_lock():
+        return _import_structured_locked(con, data, origin=origin, web=web, max_web=max_web, log=log)
+
+
+def _import_structured_locked(con, data: dict, *, origin: Path | None = None, web: bool = True, max_web=None, log=print) -> dict:
     ven = data.get("venue") or {}
     run_id = pipeline.start_run(con, "import", str(origin) if origin else "json")
     raw = json.dumps(data, sort_keys=True, ensure_ascii=False)

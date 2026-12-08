@@ -52,6 +52,7 @@ database: verbatim text, structured items, a knowledge base and change history. 
 - Worker: `claude -p --model haiku|sonnet --effort low --safe-mode --tools X --allowedTools X
   --permission-prompts none --no-session-persistence --system-prompt ... --json-schema ... --output-format json
   [--add-dir <imgdir>] -- "<task>"`. Read the answer from `structured_output`.
+  - Sonnet runs at medium effort since 0.2.6 (was low); its cost is not measured yet.
   - The `--` before the task is required: `--add-dir` is variadic and swallows the prompt otherwise.
   - `stdin=DEVNULL` is required (it waits on stdin otherwise).
   - The env is scrubbed to HOME/USER/PATH/LANG...:
@@ -65,10 +66,13 @@ database: verbatim text, structured items, a knowledge base and change history. 
     with the image. A web search ~$0.013.
   - A 25-file sample set costs ~$0.50-0.65 cold (Sonnet escalations dominate) and $0 unchanged.
 - Extraction ladder:
-  - Rungs: text (Haiku, OCR lines + positions) -> image (Haiku + page JPEG, may fix OCR) -> Sonnet + image + the
-    validator's problem list -> `needs_review`.
+  - Rungs: text (Haiku/low, OCR lines + positions) -> image (Haiku/low + page JPEG, may fix OCR) -> Sonnet/medium +
+    image + the validator's problem list -> `needs_review`.
   - The text rung is the default. Photo pages with weak OCR (mean Vision conf < 0.8, or > 25% of lines under 0.5)
-    start on the image rung, because the text rung copies misreads and still validates.
+    or wide multi-column line-joins start on the image rung, because the text rung copies misreads and still validates.
+  - Vision OCR passes a cached `customWords` list derived from `kb_seed.txt` (`<data>/bin/custom-words-*.txt`).
+  - `extract` always sends original immutable `line.text` (not `line.fix`) and hashes `<page_image>` as the image
+    path placeholder so `llm_cache` stays portable across `MENUSCAN_DATA` copies.
   - Vision line confidence is quantized (0.3/0.5/1.0).
 - The validator triggers escalation:
   - Every emitted string must be a span of its cited lines. With the image, OCR-style single-word corrections are
@@ -78,9 +82,19 @@ database: verbatim text, structured items, a knowledge base and change history. 
     their names sit in separate parts of it. A dot leader with no price read is a problem.
   - Rev 7: a line that is only the page's printed page number (triage `printed_page_no`) may not be part of an
     item, unless it sits within 1.5 line heights of the item's other lines (a price on its own line).
+  - Rev 8: such lines are left out of the task (and count as read) only when every one of them sits in the top
+    8% / bottom 10% of the page. If the number also stands alone mid-page, nothing is hidden: triage sometimes
+    takes a price for the page number.
+  - Rev 9: a line left out of every item is a problem when it has >= 3 letters and ends in a price ("Fries 9";
+    was >= 8). Dates, page-number lines and years with no currency mark don't count. Answers are checked against
+    `line.text` plus their own fixes, not a stored `line.fix`.
+  - A bare-number `price_note` is fine for a section ("Hot Infusions" then "4.5"). It is a problem in two cases:
+    - for the whole menu, when it is a page-number line;
+    - a plain integer for the whole menu that sits in the margin or has no box.
   - Bumping `VALIDATOR_REV` re-validates stored answers for free; only failures are re-extracted. A page whose
     stored answer changes re-files its capture on that run, without `--force`.
-  - `--dry-run` stops at the first uncached call and stores no extraction.
+  - `--dry-run` stops at the first uncached call, stores no extraction and ends after extraction
+    (`uncached_pages`). Normalize and resolve dry runs write nothing.
   - Pages that still fail after Sonnet are re-run on every `--force`.
 - PDF pages use the text layer when it has >= 15 chars, else OCR of a 2400 px render.
   - A layer with fragments ("Negr oni", "wit h", "3 2") is checked against OCR of the render. >= 3 words that exist
@@ -93,7 +107,8 @@ database: verbatim text, structured items, a knowledge base and change history. 
   - `.pages` / `.xlsx` / `.pptx` are skipped with "export as PDF". Every skip goes to `SUMMARY.skipped`.
   - Derived inputs live in `<data>/imports/<kind>/<id>/` and never become venue hints.
 - Web import:
-  - http(s) only, 40 MB cap per fetch.
+  - http(s) only, 40 MB cap per fetch. Loopback, private and link-local addresses are refused, redirects
+    included (`MENUSCAN_ALLOW_PRIVATE_URLS=1` allows them).
   - A page is read as text, plus up to 8 linked PDFs or images whose URL or label says menu, drinks, wine, ...
   - The page and its links form one visit (`one_visit`).
 - Normalize: Haiku, batches of 10, no tools. Every span it returns must be found in the printed text. Food item
@@ -150,7 +165,7 @@ For visits with no printed or given name (pages shot after the cover, a menu wit
   - Dense blocks have several bars within 50 m, so the list is always asked, never auto-picked.
 - The user's answers (`venue_via='user'`), merges (`menu_via='user'`) and coverage (`coverage_via='user'`) all
   survive `--force` and re-filing.
-- The extract task names the venue, so `--force` after `place` re-extracts that visit's pages once.
+- The extract task uses only triage's venue (so `llm_cache` stays stable when `place` re-files a visit).
 
 ## Service (`service.py`)
 
@@ -160,7 +175,11 @@ For visits with no printed or given name (pages shot after the cover, a menu wit
   `group: auto`.
 - Web lookups are off unless the job asks, and capped by `--max-web`.
 - Results are built live from the job's visit ids, so a later venue answer shows.
-- `MENUSCAN_API_TOKEN` (bearer) is required for any non-loopback host. `/v1/health` is open.
+- `MENUSCAN_API_TOKEN` (bearer) is required for any non-loopback host. `/v1/health` is open. Without a token, a
+  POST from another site (`Sec-Fetch-Site: cross-site` or a non-loopback `Origin`) is refused.
+- `ingest`, `import`, `place`, `forget`, `normalize`, `resolve`, `menu-merge` and API venue answers hold
+  `db.write_lock()`, an `flock` on `<data>/menus.lock`, so two processes don't run them at once. `kb` and
+  `coverage` don't take it yet.
 - Tests inject the runner; never run real jobs in unit tests.
 
 ## Rules

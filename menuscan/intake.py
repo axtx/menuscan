@@ -108,7 +108,7 @@ def filename_document_date(name: str) -> str | None:
 
 def xattr_plist(path: Path, attr: str):
     try:
-        r = subprocess.run(["xattr", "-px", f"com.apple.metadata:{attr}", str(path)], capture_output=True, text=True)
+        r = subprocess.run(["xattr", "-px", f"com.apple.metadata:{attr}", str(path.resolve())], capture_output=True, text=True)
         if r.returncode != 0:
             return None
         return plistlib.loads(bytes.fromhex(re.sub(r"\s", "", r.stdout)))
@@ -170,7 +170,7 @@ def convert_document(path: Path) -> Path:
     name still count) and the file time."""
     out = _work_dir(path, "converted") / (path.stem + ".txt")
     if not out.exists():
-        r = subprocess.run(["textutil", "-convert", "txt", "-output", str(out), str(path)],
+        r = subprocess.run(["textutil", "-convert", "txt", "-output", str(out), str(path.resolve())],
                            capture_output=True, text=True, timeout=180)
         if r.returncode != 0 or not out.exists():
             raise ValueError(f"could not convert {path.suffix} to text ({(r.stderr or '').strip()[:120]})")
@@ -190,15 +190,27 @@ def unzip(path: Path) -> Path:
         if len(infos) > ZIP_MAX_FILES or sum(i.file_size for i in infos) > ZIP_MAX_BYTES:
             raise ValueError("archive too large (more than 2000 files or 1 GB)")
         root = d.resolve()
-        for i in infos:
-            target = (d / i.filename).resolve()
-            if root not in target.parents:
-                continue  # "../" entries
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with z.open(i) as src, open(target, "wb") as dst:
-                shutil.copyfileobj(src, dst)
-            t = time.mktime(i.date_time + (0, 0, -1))
-            os.utime(target, (t, t))
+        written = 0
+        try:
+            for i in infos:
+                target = (d / i.filename).resolve()
+                if root not in target.parents:
+                    continue  # "../" entries
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(i) as src, open(target, "wb") as dst:
+                    while chunk := src.read(1 << 20):
+                        written += len(chunk)
+                        if written > ZIP_MAX_BYTES:
+                            raise ValueError("archive too large (decompressed bytes exceed 1 GB)")
+                        dst.write(chunk)
+                try:
+                    t = time.mktime(i.date_time + (0, 0, -1))
+                    os.utime(target, (t, t))
+                except (OverflowError, ValueError):
+                    pass
+        except BaseException:
+            shutil.rmtree(d, ignore_errors=True)
+            raise
     return d
 
 

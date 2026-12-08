@@ -122,7 +122,7 @@ class ServiceTests(unittest.TestCase):
     def test_rejects_bad_input(self):
         self.start()
         bad = [({"urls": ["file:///etc/hosts"]}, 400), ({}, 400), ({"files": [{"name": "x"}]}, 400),
-               ({"text": "x", "date": "yesterday"}, 400)]
+               ({"text": "x", "date": "yesterday"}, 400), ({"text": "x", "web": True, "max_web": "nope"}, 400)]
         for payload, code in bad:
             self.assertEqual(self.call("POST", "/v1/jobs", json.dumps(payload).encode(), "application/json")[0], code,
                              payload)
@@ -130,6 +130,20 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/v1/nope")[0], 404)
         self.assertEqual(self.call("GET", "/v1/jobs/999")[0], 404)
         self.assertEqual(self.call("POST", "/v1/venues", b"{}", "application/json")[0], 405)
+
+    def test_clamps_negative_max_web_and_blocks_cross_origin_post(self):
+        self.start()
+        st, j = self.call("POST", "/v1/jobs",
+                          json.dumps({"text": "Gin 14", "web": True, "max_web": -5, "wait": True}).encode(),
+                          "application/json")
+        self.assertEqual(st, 200)
+        self.assertEqual(self.calls[-1]["max_web"], 0)
+        req = urllib.request.Request(self.base + "/v1/jobs", data=b'{"text":"Gin 14"}', method="POST",
+                                     headers={"Content-Type": "application/json", "Origin": "https://evil.example"})
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req, timeout=10)
+        self.assertEqual(ctx.exception.code, 403)
+        ctx.exception.close()
 
     def test_a_job_whose_only_input_failed_is_failed(self):
         self.start()

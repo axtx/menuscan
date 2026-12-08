@@ -134,6 +134,70 @@ class ValidatorTests(unittest.TestCase):
         self.assertEqual(extract.validate(res, page, {"printed_page_no": "41"}, allow_fixes=False), [])
         self.assertEqual(extract.page_number_lines(boxed(("- 41 -", 0.95), ("41.50", 0.5), ("Page 41", 0.02)), "41"), {1, 3})
 
+    def test_margin_page_number_is_left_out(self):
+        def boxed(*rows):
+            return [{"line_no": i, "text": t, "conf": 1.0, "fix": None, "x": 0.6, "y": y, "w": 0.2, "h": 0.02}
+                    for i, (t, y) in enumerate(rows, 1)]
+        page = boxed(("Pear & Birch", 0.40), ("pear, birch syrup", 0.43), ("19", 0.46), ("Quince Fizz", 0.60),
+                     ("22 per cocktail.", 0.93), ("21", 0.95))
+        self.assertEqual(extract.hidden_page_numbers(page, "21"), {6})
+        self.assertEqual(extract.hidden_page_numbers(page, None), set())
+        con = db.connect(":memory:")
+        task = extract.build_task(con, {"item_type": "cocktail", "printed_page_no": "21"}, page, image=None, problems=None)
+        self.assertNotIn("L6 ", task)
+        self.assertIn("L3 ", task)
+        self.assertIn("L5 ", task)
+        res = {"items": [{"lines": [1, 2, 3], "name": "Pear & Birch", "name_line": 1, "type": "cocktail",
+                          "ingredients_text": "pear, birch syrup", "prices": [{"text": "19"}]},
+                         {"lines": [4], "name": "Quince Fizz", "name_line": 4, "type": "cocktail", "prices": []}],
+               "sections": [], "ignored_lines": [],
+               "menu_text": [{"kind": "price_note", "lines": [5], "price": "22", "applies_to": "all"}]}
+        # the hidden line counts as read
+        self.assertEqual(extract.validate(json.loads(json.dumps(res)), page, {"printed_page_no": "21"}, allow_fixes=False), [])
+        # the same number also mid-page: triage may have taken that price for the page number, so nothing is hidden
+        page[2]["text"] = "21"
+        self.assertEqual(extract.hidden_page_numbers(page, "21"), set())
+        task = extract.build_task(con, {"item_type": "cocktail", "printed_page_no": "21"}, page, image=None, problems=None)
+        self.assertIn("L6 ", task)
+        res["items"][0]["prices"] = [{"text": "21"}]  # the mid-page 21 next to its drink is a price
+        self.assertEqual(extract.validate(res, page, {"printed_page_no": "21"}, allow_fixes=False), [])
+
+    def test_page_number_above_the_margin_is_not_a_menu_price(self):
+        page = [{"line_no": i, "text": t, "conf": 1.0, "fix": None, "x": 0.5, "y": y, "w": 0.2, "h": 0.02}
+                for i, (t, y) in enumerate((("Pear & Birch 19", 0.40), ("Quince Fizz 18", 0.45), ("34", 0.85)), 1)]
+        res = {"items": [{"lines": [1], "name": "Pear & Birch", "name_line": 1, "type": "cocktail", "prices": [{"text": "19"}]},
+                         {"lines": [2], "name": "Quince Fizz", "name_line": 2, "type": "cocktail", "prices": [{"text": "18"}]}],
+               "sections": [], "ignored_lines": [],
+               "menu_text": [{"kind": "price_note", "lines": [3], "price": "34", "applies_to": "all"}]}
+        # a phone photo with table below the page: the page number sits above the margin band, still not a menu price
+        self.assertEqual(extract.validate(json.loads(json.dumps(res)), page, {"printed_page_no": "34"}, allow_fixes=False),
+                         ["price_note on L3 is the page's printed page number, not a price note"])
+        self.assertEqual(extract.validate(json.loads(json.dumps(res)), page, {}, allow_fixes=False), [])  # unknown: allowed
+        res["menu_text"][0]["applies_to"] = "Spritzes"  # a section's price may equal the page number
+        self.assertEqual(extract.validate(res, page, {"printed_page_no": "34"}, allow_fixes=False), [])
+
+    def test_bare_section_prices_are_price_notes(self):
+        def boxed(*rows):
+            return [{"line_no": i, "text": t, "conf": 1.0, "fix": None, "x": x, "y": y, "w": 0.2, "h": 0.02}
+                    for i, (t, x, y) in enumerate(rows, 1)]
+        page = boxed(("Hot Infusions", 0.6, 0.35), ("4.5", 0.95, 0.35), ("Rooibos and orange peel", 0.55, 0.39),
+                     ("FIZZ", 0.6, 0.50), ("6", 0.95, 0.50), ("Rhubarb lemonade", 0.55, 0.53),
+                     ("LATE HARVEST SUPPER", 0.3, 0.13), ("£31", 0.44, 0.2), ("55", 0.94, 0.95))
+        res = {"items": [{"lines": [3], "name": "Rooibos and orange peel", "name_line": 3, "type": "other", "prices": []},
+                         {"lines": [6], "name": "Rhubarb lemonade", "name_line": 6, "type": "other", "prices": []}],
+               "sections": [{"name": "Hot Infusions", "line": 1}, {"name": "FIZZ", "line": 4}],
+               "ignored_lines": [], "menu_text": [
+                   {"kind": "title", "lines": [7]},
+                   {"kind": "price_note", "lines": [2], "price": "4.5", "applies_to": "Hot Infusions"},
+                   {"kind": "price_note", "lines": [5], "price": "6", "applies_to": "FIZZ"},
+                   {"kind": "price_note", "lines": [8], "price": "£31", "applies_to": "all"},
+                   {"kind": "price_note", "lines": [9], "price": "55", "applies_to": None}]}
+        probs = extract.validate(json.loads(json.dumps(res)), page, {}, allow_fixes=False)
+        self.assertEqual(len(probs), 1)  # only the plain number for the whole menu, in the margin
+        self.assertIn("price_note on L9 is a bare number", probs[0])
+        probs = extract.validate(json.loads(json.dumps(res)), page, {"printed_page_no": "55"}, allow_fixes=False)
+        self.assertEqual(probs, ["price_note on L9 is the page's printed page number, not a price note"])
+
     def test_dry_run_stores_nothing(self):
         # a dry run stops at the first uncached call (empty cache: no model is ever started) and must not save a
         # half-finished ladder, or the next real run would take the page as done
@@ -316,6 +380,113 @@ class ImportTests(unittest.TestCase):
     def test_html_to_text(self):
         t = importer.html_to_text("<html><script>x()</script><h2>Sours</h2><p>Gin Sour <b>14</b></p><li>Daiquiri 12</li></html>")
         self.assertEqual(t.splitlines(), ["Sours", "Gin Sour 14", "Daiquiri 12"])
+
+    def test_save_download_sanitizes_content_type_and_ssrf_guard(self):
+        import shutil
+        tmp = tempfile.mkdtemp(prefix="menuscan-imp-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        old = os.environ.get("MENUSCAN_DATA")
+        os.environ["MENUSCAN_DATA"] = tmp
+        self.addCleanup(lambda: os.environ.pop("MENUSCAN_DATA", None) if old is None else os.environ.__setitem__("MENUSCAN_DATA", old))
+        p = importer.save_download(b"\x89PNG fake", "image/../../evil", "https://example.com/menu")
+        self.assertIn(os.path.realpath(tmp), os.path.realpath(str(p)))
+        self.assertFalse(".." in p.name)
+        with self.assertRaises(ValueError):
+            importer._check_public_url("http://127.0.0.1:8766/v1/health")
+        with self.assertRaises(ValueError):
+            importer._check_public_url("http://169.254.169.254/latest/meta-data/")
+
+
+class AuditRegressionTests(unittest.TestCase):
+    def test_european_and_multi_for_prices(self):
+        self.assertEqual(merge.parse_price("€1.250,50")["amount_x100"], 125050)
+        self.assertEqual(merge.parse_price("1,250.50")["amount_x100"], 125050)
+        self.assertEqual(merge.parse_price("2 for 15")["amount_x100"], 1500)
+
+    def test_xycut_keeps_right_aligned_prices_paired(self):
+        from menuscan import ocr
+        raw = [
+            {"text": "Negroni", "conf": 1.0, "x": 0.08, "y": 0.10, "w": 0.25, "h": 0.025},
+            {"text": "18", "conf": 1.0, "x": 0.85, "y": 0.10, "w": 0.05, "h": 0.025},
+            {"text": "Daiquiri", "conf": 1.0, "x": 0.08, "y": 0.16, "w": 0.25, "h": 0.025},
+            {"text": "16", "conf": 1.0, "x": 0.85, "y": 0.16, "w": 0.05, "h": 0.025},
+            {"text": "Martini", "conf": 1.0, "x": 0.08, "y": 0.22, "w": 0.25, "h": 0.025},
+            {"text": "20", "conf": 1.0, "x": 0.85, "y": 0.22, "w": 0.05, "h": 0.025},
+        ]
+        ordered = ocr.order_lines(raw)
+        self.assertEqual([l["text"] for l in ordered], ["Negroni", "18", "Daiquiri", "16", "Martini", "20"])
+
+    def test_xycut_still_splits_two_real_columns(self):
+        from menuscan import ocr
+        raw = [
+            {"text": "Negroni 18", "conf": 1.0, "x": 0.05, "y": 0.10, "w": 0.35, "h": 0.025},
+            {"text": "gin, campari, vermouth", "conf": 1.0, "x": 0.05, "y": 0.13, "w": 0.35, "h": 0.025},
+            {"text": "Daiquiri 16", "conf": 1.0, "x": 0.55, "y": 0.10, "w": 0.35, "h": 0.025},
+            {"text": "rum, lime, sugar", "conf": 1.0, "x": 0.55, "y": 0.13, "w": 0.35, "h": 0.025},
+        ]
+        ordered = ocr.order_lines(raw)
+        self.assertEqual([l["text"] for l in ordered],
+                         ["Negroni 18", "gin, campari, vermouth", "Daiquiri 16", "rum, lime, sugar"])
+
+    def test_short_item_price_and_stale_fix_isolation(self):
+        from menuscan import ocr
+        lines = [{"line_no": 1, "text": "Fries 9", "conf": 1.0, "fix": "Wrong Fix"}]
+        self.assertIn("Fries 9", ocr.render_for_model(lines, with_pos=False))
+        self.assertNotIn("Wrong Fix", ocr.render_for_model(lines, with_pos=False))
+        res = {"items": [], "sections": [], "menu_text": [], "ignored_lines": [1]}
+        probs = extract.validate(res, lines, {}, allow_fixes=False)
+        self.assertTrue(any("looks like part of an item" in p for p in probs))
+
+    def test_dates_years_and_page_numbers_are_not_unattached_prices(self):
+        for t in ("1 Jun 2031 - 31 Aug 2031", "Valid until 31 March 2031", "Page 12", "Est. 1923"):
+            self.assertFalse(extract.unattached_price_text(t), t)
+        for t in ("Fries 9", "Barolo 2019 95", "Set menu ¥1980", "Margarita 14", "Wagyu katsu sando 1980"):
+            self.assertTrue(extract.unattached_price_text(t), t)
+
+    def test_resolve_apply_does_not_mutate_kind_on_disconnected_chain(self):
+        from menuscan import resolve
+        con = db.connect(":memory:")
+        self.addCleanup(con.close)
+        eid, _ = merge.kb.ensure(con, "product", "Mystery Elixir", status="stub")
+        ent = merge.kb.get(con, eid)
+        ok = resolve.apply(con, ent, {"known": True, "kind": "ingredient", "is_a": ["nonexistent_root"],
+                                      "confidence": 0.95}, "model", "haiku")
+        self.assertFalse(ok)
+        self.assertEqual(merge.kb.get(con, eid)["kind"], "product")
+
+    def test_fts_search_handles_special_chars(self):
+        from menuscan import queries
+        con = db.connect(":memory:")
+        self.addCleanup(con.close)
+        db.insert(con, "venue", name="Gin-Tonic Bar", slug="gin-tonic-bar")
+        queries.rebuild_search(con)
+        hits = queries.search(con, "gin-tonic")
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(queries.search(con, "badcol:value"), [])
+
+    def test_mixed_timezone_timestamps_compare_safely(self):
+        a = group._t("2026-03-14T21:00:00Z")
+        b = group._t("2026-03-14T21:30:00")
+        self.assertEqual((b - a).total_seconds(), 1800)
+
+    def test_unzip_enforces_actual_byte_cap(self):
+        import shutil
+        import zipfile
+        from pathlib import Path
+        from menuscan import intake
+        tmp = Path(tempfile.mkdtemp(prefix="menuscan-zip-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        old_data = os.environ.get("MENUSCAN_DATA")
+        os.environ["MENUSCAN_DATA"] = str(tmp / "data")
+        self.addCleanup(lambda: os.environ.pop("MENUSCAN_DATA", None) if old_data is None else os.environ.__setitem__("MENUSCAN_DATA", old_data))
+        zpath = tmp / "bomb.zip"
+        with zipfile.ZipFile(zpath, "w", compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("a.txt", b"A" * 5000)
+        old_max = intake.ZIP_MAX_BYTES
+        intake.ZIP_MAX_BYTES = 1024
+        self.addCleanup(setattr, intake, "ZIP_MAX_BYTES", old_max)
+        with self.assertRaises(ValueError):
+            intake.unzip(zpath)
 
 
 if __name__ == "__main__":

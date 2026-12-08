@@ -27,6 +27,8 @@ def merge_menus(con, keep: int, drop: int) -> None:
                 con.execute("UPDATE item SET menu_id = ? WHERE id = ?", (keep, it["id"]))
         con.execute("UPDATE capture SET menu_id = ?, menu_via = 'user', menu_conf = 1.0 WHERE menu_id = ?", (keep, drop))
         con.execute("DELETE FROM menu WHERE id = ?", (drop,))
+    from . import queries
+    queries.rebuild_search(con)
 
 
 def forget_asset(con, asset_id: int) -> dict:
@@ -61,4 +63,6 @@ def forget_asset(con, asset_id: int) -> dict:
     derived = db.data_dir() / "derived" / a["sha256"][:16]
     if derived.is_dir():
         shutil.rmtree(derived)
+    from . import queries
+    queries.rebuild_search(con)
     return {"asset": asset_id, "pages": len(pages), "captures": len(caps), **gone}

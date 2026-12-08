@@ -63,7 +63,33 @@ def convert(src, out, max_px: int | None = None, quality: float = 0.85, rotate: 
     return run(*a)
 
 
-def ocr(path, *, try_rotations: bool = False, rotate: str | None = None, correct: bool = True) -> dict:
+def custom_words_file() -> Path | None:
+    """Build and cache a Vision customWords list from kb_seed.txt (brands, spirits, ingredients, dishes,
+    techniques) so Apple Vision stops misreading menu vocabulary like Calvados, Daiquiri, Mezcal, Amaro."""
+    from . import kb
+    if not kb.SEED.exists():
+        return None
+    raw = kb.SEED.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()[:16]
+    out = db.data_dir() / "bin" / f"custom-words-{digest}.txt"
+    if out.exists():
+        return out
+    words: set[str] = set()
+    for _, _, names, _ in kb._parse_seed(raw.decode("utf-8", errors="replace")):
+        for name in names:
+            clean = name.strip()
+            if len(clean) >= 4:
+                words.add(clean)
+            for tok in clean.split():
+                if len(tok) >= 4 and any(ch.isalpha() for ch in tok):
+                    words.add(tok)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(sorted(words)) + "\n", encoding="utf-8")
+    return out
+
+
+def ocr(path, *, try_rotations: bool = False, rotate: str | None = None, correct: bool = True,
+        custom_words: bool = True) -> dict:
     a = ["ocr", path]
     if try_rotations:
         a.append("--try-rotations")
@@ -71,6 +97,10 @@ def ocr(path, *, try_rotations: bool = False, rotate: str | None = None, correct
         a += ["--rotate", rotate]
     if not correct:
         a.append("--no-correct")
+    if custom_words:
+        cw = custom_words_file()
+        if cw:
+            a += ["--custom-words", str(cw)]
     return run(*a, timeout=600)
 
 

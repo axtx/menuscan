@@ -138,10 +138,14 @@ def cmd_places(a):
 
 def cmd_place(a):
     from . import place
-    con = db.connect()
     if not a.unknown and not a.name:
         sys.exit("give the venue name, or --unknown")
-    r = place.answer(con, int(a.visit), a.name, unknown=a.unknown, log=(lambda *_: None) if a.quiet else print)
+    with db.write_lock():
+        con = db.connect()
+        try:
+            r = place.answer(con, int(a.visit), a.name, unknown=a.unknown, log=(lambda *_: None) if a.quiet else print)
+        finally:
+            con.close()
     print("\nSUMMARY " + json.dumps(r, ensure_ascii=False))
 
 
@@ -247,6 +251,10 @@ def cmd_serve(a):
         def do_HEAD(self):
             self.send_error(405)
 
+        def list_directory(self, path):
+            self.send_error(404)
+            return None
+
         def end_headers(self):
             self.send_header("Cache-Control", "no-cache")  # a rebuilt data.js shows on reload
             super().end_headers()
@@ -263,18 +271,22 @@ def cmd_serve(a):
 def cmd_forget(a):
     import hashlib
     from . import manage
-    con = db.connect()
-    p = Path(a.file)
-    if p.is_file():
-        digest = hashlib.sha256(p.read_bytes()).hexdigest()
-        rows = db.rows(con, "SELECT id, orig_name FROM asset WHERE sha256 = ?", digest)
-    else:
-        rows = db.rows(con, "SELECT id, orig_name FROM asset WHERE orig_name = ?", a.file)
-    if not rows:
-        print(f"not in the database: {a.file}")
-        return
-    for r in rows:
-        print(f"forgot {r['orig_name']}: " + json.dumps(manage.forget_asset(con, r["id"])))
+    with db.write_lock():
+        con = db.connect()
+        try:
+            p = Path(a.file)
+            if p.is_file():
+                digest = hashlib.sha256(p.read_bytes()).hexdigest()
+                rows = db.rows(con, "SELECT id, orig_name FROM asset WHERE sha256 = ?", digest)
+            else:
+                rows = db.rows(con, "SELECT id, orig_name FROM asset WHERE orig_name = ?", a.file)
+            if not rows:
+                print(f"not in the database: {a.file}")
+                return
+            for r in rows:
+                print(f"forgot {r['orig_name']}: " + json.dumps(manage.forget_asset(con, r["id"])))
+        finally:
+            con.close()
 
 
 def cmd_export(a):
@@ -291,19 +303,27 @@ def cmd_export(a):
 
 def cmd_normalize(a):
     from . import normalize
-    con = db.connect()
-    caps = [int(x) for x in a.capture] if a.capture else [r[0] for r in con.execute("SELECT id FROM capture")]
-    normalize.normalize_captures(con, caps, force=a.force)
+    with db.write_lock():
+        con = db.connect()
+        try:
+            caps = [int(x) for x in a.capture] if a.capture else [r[0] for r in con.execute("SELECT id FROM capture")]
+            normalize.normalize_captures(con, caps, force=a.force)
+        finally:
+            con.close()
 
 
 def cmd_resolve(a):
     from . import resolve
-    con = db.connect()
-    _print_json(resolve.resolve_queue(con, web=not a.no_web, max_web=a.max_web, limit=a.limit, dry_run=a.dry_run,
-                                      retry=a.retry, max_sonnet=a.max_sonnet))
-    if not a.dry_run:
-        from . import queries
-        queries.rebuild_search(con)  # search tags are KB ancestors
+    with db.write_lock():
+        con = db.connect()
+        try:
+            _print_json(resolve.resolve_queue(con, web=not a.no_web, max_web=a.max_web, limit=a.limit,
+                                              dry_run=a.dry_run, retry=a.retry, max_sonnet=a.max_sonnet))
+            if not a.dry_run:
+                from . import queries
+                queries.rebuild_search(con)  # search tags are KB ancestors
+        finally:
+            con.close()
 
 
 def cmd_kb(a):
@@ -404,7 +424,12 @@ def cmd_coverage(a):
 
 def cmd_menu_merge(a):
     from . import manage
-    manage.merge_menus(db.connect(), int(a.keep), int(a.drop))
+    with db.write_lock():
+        con = db.connect()
+        try:
+            manage.merge_menus(con, int(a.keep), int(a.drop))
+        finally:
+            con.close()
     print("merged")
 
 

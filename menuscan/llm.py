@@ -85,10 +85,10 @@ def _wait_rate():
 def call(stage: str, task: str, *, system: str, schema: dict, model: str = "haiku", effort: str = "low",
          tools: tuple[str, ...] = (), images: tuple[str, ...] = (), con=None, run_id=None, subject: str | None = None,
          rung: str | None = None, use_cache: bool = True, timeout: int = 420, max_retries: int = 4,
-         dry_run: bool = False) -> dict:
+         dry_run: bool = False, cache_task: str | None = None) -> dict:
     """Run one worker call and return its schema-validated structured output."""
-    key = cache_key(stage=stage, task=task, system=system, schema=schema, model=model, effort=effort,
-                    tools=sorted(tools), images=[_file_hash(i) for i in images])
+    key = cache_key(stage=stage, task=cache_task if cache_task is not None else task, system=system, schema=schema,
+                    model=model, effort=effort, tools=sorted(tools), images=[_file_hash(i) for i in images])
     if use_cache and con is not None:
         with _db_lock:
             hit = con.execute("SELECT response FROM llm_cache WHERE key = ?", (key,)).fetchone()
@@ -145,7 +145,8 @@ def call(stage: str, task: str, *, system: str, schema: dict, model: str = "haik
             return result
         low = err.lower()
         limited = any(s in low for s in ("rate limit", "rate_limit", "429", "overloaded", "usage limit", "529"))
-        if attempt > max_retries:
+        limit_attempts = max(1, max_retries) if limited else min(max(1, max_retries), 2)
+        if attempt >= limit_attempts:
             raise (RateLimited if limited else LLMError)(f"{stage} {subject or ''}: {err}")
         backoff = (60 * attempt if limited else 5 * attempt) + random.uniform(0, 3)
         if limited:

@@ -98,7 +98,15 @@ def create_job(con, req: dict, uploads: list[tuple[str, bytes]], *, max_web_cap:
     if date is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?", str(date)):
         raise ApiError(400, "date: YYYY-MM-DD (when the menu was seen)")
     web = bool(req.get("web", False))  # web lookups spend plan usage with nobody watching: off unless asked
-    max_web = min(int(req.get("max_web", 10 if web else 0) or 0), max_web_cap) if web else 0
+    if web:
+        raw_mw = req.get("max_web", 10)
+        try:
+            mw = int(10 if raw_mw is None else raw_mw)
+        except (TypeError, ValueError):
+            raise ApiError(400, "max_web: must be an integer") from None
+        max_web = max(0, min(mw, max_web_cap))
+    else:
+        max_web = 0
     opts = {"venue": (str(req["venue"]).strip() or None) if req.get("venue") else None, "date": date,
             "web": web, "max_web": max_web, "place_lookup": bool(req.get("place_lookup", True)),
             "one_visit": req.get("group", "one") != "auto", "follow_links": bool(req.get("follow_links", True)),
@@ -325,10 +333,31 @@ def make_handler(*, token: str | None, worker: Worker, max_web_cap: int):
             return got.startswith("Bearer ") and hmac.compare_digest(got[7:].strip().encode(), token.encode())
 
         def body(self) -> bytes:
-            n = int(self.headers.get("Content-Length") or 0)
+            raw_len = self.headers.get("Content-Length")
+            if raw_len is None or raw_len == "":
+                return b""
+            try:
+                n = int(raw_len)
+            except ValueError:
+                raise ApiError(400, "invalid Content-Length") from None
+            if n < 0:
+                raise ApiError(400, "invalid Content-Length")
             if n > MAX_BODY:
                 raise ApiError(413, f"body larger than {MAX_BODY >> 20} MB")
             return self.rfile.read(n) if n else b""
+
+        def check_csrf(self, method: str) -> None:
+            """Block cross-site browser POSTs (e.g. multipart form CSRF) when running unauthenticated on loopback."""
+            if method != "POST" or token:
+                return
+            sfs = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if sfs == "cross-site":
+                raise ApiError(403, "cross-site POST rejected; set MENUSCAN_API_TOKEN for remote clients")
+            origin = (self.headers.get("Origin") or "").strip()
+            if origin:
+                host = urllib.parse.urlsplit(origin).hostname or ""
+                if not is_loopback(host):
+                    raise ApiError(403, "cross-origin POST rejected; set MENUSCAN_API_TOKEN for remote clients")
 
         def route(self, method: str):
             parts = urllib.parse.urlsplit(self.path)
@@ -338,6 +367,7 @@ def make_handler(*, token: str | None, worker: Worker, max_web_cap: int):
                 return self.send_json(200, self.health())
             if not self.authorized():
                 return self.send_json(401, {"error": "missing or wrong bearer token"})
+            self.check_csrf(method)
             con = db.connect()
             try:
                 handler, args = self.dispatch(method, path)
@@ -430,7 +460,7 @@ def make_handler(*, token: str | None, worker: Worker, max_web_cap: int):
             name, unknown = (req.get("name") or "").strip(), bool(req.get("unknown"))
             if not name and not unknown:
                 raise ApiError(400, '{"name": "Bar Name"} or {"unknown": true}')
-            with WRITE:
+            with WRITE, db.write_lock():
                 s = place.answer(con, vid, name or None, unknown=unknown, log=lambda *_: None)
             return self.send_json(200, s)
 

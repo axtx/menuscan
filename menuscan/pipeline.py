@@ -49,12 +49,19 @@ def page_jobs(con, visit_id: int, force: bool = False) -> list[tuple[int, dict]]
     ven = tv.get("name") if tv.get("evidence") in ("printed", "filename") else None
     for ref, pages in by_menu.items():
         m = menus.get(ref, {})
+        carried = None
+        prev_r = None
         for i, (r, pt) in enumerate(pages, 1):
+            if prev_r is not None and prev_r["asset_id"] != r["asset_id"]:
+                carried = None
             ctx = {"venue": ven, "menu_kind": m.get("kind", "other"), "title": m.get("title"),
                    "page_index": i, "page_count": len(pages), "file": r["orig_name"],
                    "item_type": pt.get("item_type") or "other", "role": r["role"], "menu_ref": ref,
-                   "printed_page_no": pt.get("printed_page_no")}  # for the validator only, not the task text
+                   "printed_page_no": pt.get("printed_page_no"), "carried_section": carried}
             jobs.append((r["page_id"], ctx))
+            if pt.get("section_heading"):
+                carried = pt["section_heading"]
+            prev_r = r
     return jobs
 
 
@@ -62,10 +69,13 @@ def _extract_worker(page_id: int, ctx: dict, run_id: int, dry_run: bool, force: 
     """Returns (page id, status line, whether the stored extraction changed)."""
     con = db.connect(init=False)
     try:
-        before = db.val(con, "SELECT result FROM page_extract WHERE page_id = ?", page_id)
+        before = db.one(con, "SELECT result, problems FROM page_extract WHERE page_id = ?", page_id)
         extract.extract_page(con, page_id, ctx, run_id=run_id, dry_run=dry_run, force=force, log=log)
         r = db.one(con, "SELECT rung, ok, problems, version, result FROM page_extract WHERE page_id = ?", page_id)
-        changed = bool(r and r["result"]) and (before is None or json.loads(before) != json.loads(r["result"]))
+        # a new answer, or the same answer with other problems (items carry the page's problems as review notes)
+        changed = bool(r and r["result"]) and (
+            before is None or before["result"] is None or json.loads(before["result"]) != json.loads(r["result"])
+            or json.loads(before["problems"] or "[]") != json.loads(r["problems"] or "[]"))
         if dry_run and (not r or r["version"] != extract.version()):
             return page_id, "dry run: needs a model call", False
         return page_id, (f"{r['rung']} ok" if r and r["ok"] else
@@ -78,6 +88,17 @@ def ingest(paths: list[str], *, venue_name: str | None = None, dry_run: bool = F
            workers: int = 4, log=print, normalize_too: bool = True, web: bool = True, max_web: int | None = None,
            observed: str | None = None, observed_source: str = "user", source_url: str | None = None,
            place_lookup: bool = True, one_visit: bool = False) -> dict:
+    with db.write_lock():
+        return _ingest_locked(paths, venue_name=venue_name, dry_run=dry_run, force=force, workers=workers, log=log,
+                              normalize_too=normalize_too, web=web, max_web=max_web, observed=observed,
+                              observed_source=observed_source, source_url=source_url, place_lookup=place_lookup,
+                              one_visit=one_visit)
+
+
+def _ingest_locked(paths: list[str], *, venue_name: str | None = None, dry_run: bool = False, force: bool = False,
+                   workers: int = 4, log=print, normalize_too: bool = True, web: bool = True, max_web: int | None = None,
+                   observed: str | None = None, observed_source: str = "user", source_url: str | None = None,
+                   place_lookup: bool = True, one_visit: bool = False) -> dict:
     con = db.connect()
     run_id = start_run(con, "ingest", " ".join(paths))
     summary: dict = {"run_id": run_id}
@@ -100,9 +121,15 @@ def ingest(paths: list[str], *, venue_name: str | None = None, dry_run: bool = F
             for aid in structured:
                 a = db.one(con, "SELECT * FROM asset WHERE id = ?", aid)
                 if not a["visit_id"]:
+                    if dry_run:
+                        log(f"  structured {a['orig_name']}: dry run (would import JSON)")
+                        continue
                     data = json.loads(Path(db.abspath(a["path"])).read_text())
+                    if venue_name:
+                        data.setdefault("venue", {})["name"] = venue_name
                     con.execute("DELETE FROM asset WHERE id = ?", (aid,))  # re-created per menu by the importer
-                    importer.import_structured(con, data, origin=Path(a["orig_path"] or a["path"]), log=log)
+                    importer.import_structured(con, data, origin=Path(a["orig_path"] or a["path"]), web=web,
+                                               max_web=max_web, log=log)
             asset_ids = [a for a in asset_ids if a not in structured]
         summary["files"] = len(asset_ids)
         summary["new_files"] = sum(1 for _, c in res if c)
@@ -123,15 +150,24 @@ def ingest(paths: list[str], *, venue_name: str | None = None, dry_run: bool = F
         jobs = [(pid, ctx) for vid in visit_ids for pid, ctx in page_jobs(con, vid, force)]
         done = 0
         changed_pages: set[int] = set()  # re-extracted with a different answer (e.g. after a validator change)
+        dry_uncached = 0
         with ThreadPoolExecutor(max_workers=workers) as ex:
             futs = {ex.submit(_extract_worker, pid, ctx, run_id, dry_run, force, log): pid for pid, ctx in jobs}
             for f in as_completed(futs):
                 pid, status, changed = f.result()
                 if changed:
                     changed_pages.add(pid)
+                if status.startswith("dry run:"):
+                    dry_uncached += 1
                 done += 1
                 log(f"  page {pid}: {status}  [{done}/{len(jobs)}]")
         summary["pages_extracted"] = len(jobs)
+        if dry_run:
+            summary["dry_run"] = True
+            summary["uncached_pages"] = dry_uncached
+            summary["seconds"] = round(time.time() - t0, 1)
+            finish_run(con, run_id, "dry_run", summary)
+            return summary
 
         log("5/6 venues")
         with db.tx(con):
@@ -150,8 +186,14 @@ def ingest(paths: list[str], *, venue_name: str | None = None, dry_run: bool = F
             taken: set[int] = set()
             for m in tri.get("menus") or []:
                 exists = db.val(con, "SELECT id FROM capture WHERE visit_id = ? AND ref = ?", vid, m["menu_ref"])
-                stale = exists and any(r["page_id"] in changed_pages for r in
-                                       db.rows(con, "SELECT page_id FROM capture_page WHERE capture_id = ?", exists))
+                if exists:
+                    stored_pages = {r["page_id"] for r in db.rows(con, "SELECT page_id FROM capture_page WHERE capture_id = ?", exists)}
+                    cur_pages = {r["page_id"] for r in db.rows(con, """SELECT p.id AS page_id FROM page p JOIN asset a ON a.id = p.asset_id
+                                                                       WHERE a.visit_id = ? AND json_extract(p.triage, '$.menu_ref') = ?""",
+                                                               vid, m["menu_ref"])}
+                    stale = bool(stored_pages & changed_pages) or (cur_pages != stored_pages)
+                else:
+                    stale = False
                 if exists and not force and not stale:
                     captures.append(exists)
                     taken.add(db.val(con, "SELECT menu_id FROM capture WHERE id = ?", exists))
@@ -189,6 +231,8 @@ def ingest(paths: list[str], *, venue_name: str | None = None, dry_run: bool = F
         summary["error"] = str(e)
         finish_run(con, run_id, "dry_run" if dry_run else "failed", summary)
         log(str(e))
+    finally:
+        con.close()
     return summary
 
 

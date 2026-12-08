@@ -1,14 +1,53 @@
 """SQLite access: connection, schema init, small helpers. Stdlib only."""
 from __future__ import annotations
 
+import contextlib
+import fcntl
+import hashlib
 import json
 import os
 import sqlite3
+import threading
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parent
 ROOT = PKG.parent
 SCHEMA = PKG / "schema.sql"
+_PROC_LOCK = threading.RLock()
+_LOCK_DEPTH = 0
+_LOCK_FD: int | None = None
+
+
+@contextlib.contextmanager
+def write_lock(path: str | Path | None = None):
+    """Cross-process advisory write lock (`<data>/menus.lock`), re-entrant within a process.
+    Prevents two CLI sessions (or CLI + API) from interleaving writes or duplicating model calls."""
+    global _LOCK_DEPTH, _LOCK_FD
+    if str(path or os.environ.get("MENUSCAN_DB") or "") == ":memory:":
+        yield
+        return
+    with _PROC_LOCK:
+        if _LOCK_DEPTH == 0:
+            lock_path = data_dir() / "menus.lock"
+            fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o644)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            except BaseException:
+                os.close(fd)
+                raise
+            _LOCK_FD = fd
+        _LOCK_DEPTH += 1
+    try:
+        yield
+    finally:
+        with _PROC_LOCK:
+            _LOCK_DEPTH -= 1
+            if _LOCK_DEPTH == 0 and _LOCK_FD is not None:
+                try:
+                    fcntl.flock(_LOCK_FD, fcntl.LOCK_UN)
+                finally:
+                    os.close(_LOCK_FD)
+                    _LOCK_FD = None
 
 
 def data_dir() -> Path:
@@ -59,19 +98,39 @@ def migrate(con: sqlite3.Connection) -> None:
         con.execute(sql)
 
 
+def _schema_hash() -> str:
+    return hashlib.sha256(SCHEMA.read_bytes()).hexdigest()[:16]
+
+
+def _kv_get(con: sqlite3.Connection, key: str) -> str | None:
+    try:
+        r = con.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
+        return r[0] if r else None
+    except sqlite3.OperationalError:
+        return None
+
+
 def init_db(con: sqlite3.Connection) -> None:
-    con.executescript(SCHEMA.read_text())
-    migrate(con)
+    from . import kb
+    sh = _schema_hash()
+    kh = hashlib.sha256(kb.SEED.read_bytes()).hexdigest()[:16]
+    # Fast read-only check: when schema and seed hashes match, acquire zero write locks (reads never wait).
+    if _kv_get(con, "schema_hash") == sh and _kv_get(con, "kb_seed") == kh:
+        return
+    if _kv_get(con, "schema_hash") != sh:
+        con.executescript(SCHEMA.read_text())
+        migrate(con)
+        with tx(con):
+            con.execute("INSERT OR REPLACE INTO kv(key, value) VALUES ('schema_hash', ?)", (sh,))
     if not con.execute("SELECT 1 FROM item_type LIMIT 1").fetchone():
         from .seed import registry
-        registry.load(con)
-    from . import kb
-    import hashlib
-    h = hashlib.sha256(kb.SEED.read_bytes()).hexdigest()[:16]
-    if con.execute("SELECT value FROM kv WHERE key = 'kb_seed'").fetchone() != (h,) and \
-            (con.execute("SELECT value FROM kv WHERE key = 'kb_seed'").fetchone() or [None])[0] != h:
-        kb.load_seed(con)  # idempotent: adds new seed rows, never removes learned ones
-        con.execute("INSERT OR REPLACE INTO kv(key, value) VALUES ('kb_seed', ?)", (h,))
+        with tx(con):
+            registry.load(con)
+    if _kv_get(con, "kb_seed") != kh:
+        with tx(con):
+            if _kv_get(con, "kb_seed") != kh:
+                kb.load_seed(con)  # idempotent: adds new seed rows, never removes learned ones
+                con.execute("INSERT OR REPLACE INTO kv(key, value) VALUES ('kb_seed', ?)", (kh,))
 
 
 class tx:

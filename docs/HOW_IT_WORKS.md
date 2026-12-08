@@ -46,7 +46,8 @@ Everything after *extract* can be re-run from stored rows without reading an ima
 ## 3. Extract: a ladder, driven by a validator
 
 The model never transcribes pixels. It gets the numbered OCR lines and answers with items that **cite line
-numbers**: name, prices, ingredients, description, type-specific fields, notes.
+numbers**: name, prices, ingredients, description, type-specific fields, notes. A page number that triage noted
+and that sits in the page's top or bottom margin is left out, so it cannot be taken for a price.
 
 A deterministic validator then checks the answer:
 - every string must be a span of the lines it cites;

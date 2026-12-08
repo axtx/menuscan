@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 
 from . import kb
 
@@ -103,17 +104,29 @@ def observation_detail(con, observation_id: int) -> dict:
     }
 
 
+def _fts_escape(q: str) -> str:
+    """Quote whitespace-separated terms for FTS5 when raw syntax fails (hyphens, colons, stray quotes)."""
+    toks = [t.replace('"', '""') for t in q.split() if t.strip()]
+    return " ".join(f'"{t}"' for t in toks)
+
+
 def search(con, q: str, limit: int = 50, venue: str | None = None) -> list:
     """Full-text hits (items, menu text, venues), best first, with the venue and date of item hits."""
-    return con.execute(
-        """SELECT x.kind, x.ref, x.name, COALESCE(v.venue, ve.name) AS venue, v.menu, substr(v.when_date, 1, 10) AS seen,
-                  x.snip, round(x.score, 2) AS score
-           FROM (SELECT kind, ref, name, snippet(search, 1, '[', ']', '…', 12) AS snip, bm25(search) AS score
-                 FROM search WHERE search MATCH ?) x
-           LEFT JOIN v_obs v ON x.kind = 'item' AND v.observation_id = CAST(x.ref AS INTEGER)
-           LEFT JOIN venue ve ON x.kind = 'venue' AND ve.id = CAST(x.ref AS INTEGER)
-           WHERE ? IS NULL OR COALESCE(v.venue, ve.name, '') LIKE '%' || ? || '%'
-           ORDER BY x.score LIMIT ?""", (q, venue, venue, limit)).fetchall()
+    sql = """SELECT x.kind, x.ref, x.name, COALESCE(v.venue, ve.name) AS venue, v.menu, substr(v.when_date, 1, 10) AS seen,
+                    x.snip, round(x.score, 2) AS score
+             FROM (SELECT kind, ref, name, snippet(search, 1, '[', ']', '…', 12) AS snip, bm25(search) AS score
+                   FROM search WHERE search MATCH ?) x
+             LEFT JOIN v_obs v ON x.kind = 'item' AND v.observation_id = CAST(x.ref AS INTEGER)
+             LEFT JOIN venue ve ON x.kind = 'venue' AND ve.id = CAST(x.ref AS INTEGER)
+             WHERE ? IS NULL OR COALESCE(v.venue, ve.name, '') LIKE '%' || ? || '%'
+             ORDER BY x.score LIMIT ?"""
+    try:
+        return con.execute(sql, (q, venue, venue, limit)).fetchall()
+    except sqlite3.OperationalError:
+        escaped = _fts_escape(q)
+        if not escaped:
+            return []
+        return con.execute(sql, (escaped, venue, venue, limit)).fetchall()
 
 
 def items_using(con, text: str, *, venue: str | None = None, kind: str | None = None) -> list:

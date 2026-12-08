@@ -56,13 +56,17 @@ def parse_price(text: str, label: str | None = None) -> dict:
         out["kind"] = "supplement"
     elif re.match(r"(?i)^from\b", t):
         out["kind"] = "from"
-    m = re.search(r"\d[\d,.\s]*\d|\d", t)
+    num_src = re.sub(r"(?i)^\d+\s+for\s+", "", t)
+    m = re.search(r"\d[\d,.\s]*\d|\d", num_src)
     if not m:
         out["kind"] = "unreadable"
         return out
     num = re.sub(r"\s", "", m.group(0))
     if "," in num and "." in num:
-        num = num.replace(",", "")
+        if num.rfind(",") > num.rfind("."):
+            num = num.replace(".", "").replace(",", ".")  # European: 1.250,50 -> 1250.50
+        else:
+            num = num.replace(",", "")                    # US/UK: 1,250.50 -> 1250.50
     elif "," in num:
         num = num.replace(",", "") if re.search(r",\d{3}$", num) else num.replace(",", ".")
     elif "." in num and re.search(r"\.\d{3}$", num) and (out["currency"] in THOUSANDS_DOT or num.count(".") > 1):
@@ -384,7 +388,7 @@ def choose_menu(con, venue_id: int, kind: str, title: str | None, keys: set[str]
     for m in menus:
         latest = db.val(con, "SELECT id FROM capture WHERE menu_id = ? ORDER BY sort_key DESC, id DESC LIMIT 1", m["id"])
         mkeys = {r[0] for r in con.execute(
-            "SELECT i.match_key FROM observation o JOIN item i ON i.id = o.item_id WHERE o.capture_id = ?", (latest,))}
+            "SELECT DISTINCT i.match_key FROM observation o JOIN item i ON i.id = o.item_id WHERE i.menu_id = ?", (m["id"],))}
         mtitle = db.val(con, "SELECT title FROM capture WHERE id = ?", latest)
         if title and mtitle and kb.norm(title) == kb.norm(mtitle):
             return m["id"], "title", 0.95
@@ -540,13 +544,16 @@ def persist_capture(con, visit_id: int, menu_ref: str, *, taken_menus: set[int],
             db.insert(con, "price", observation_id=oid, seq=ps, label_verbatim=p.get("label"), serve=serve, scope="item", **pp)
         if not it.get("prices") and notes:
             sec_name = w["section"]["key"] if w["section"] else None
-            hit = [m for m in notes if kb.norm(m["applies_to"]) in ("all", sec_name, kb.norm(kind), "all cocktails")]
+            kn = kb.norm(kind)
+            menu_wide_targets = {"all", kn, f"{kn}s", f"all {kn}", f"all {kn}s", "all drinks"}
+            sec_hit = [m for m in notes if sec_name and kb.norm(m["applies_to"]) == sec_name]
+            hit = sec_hit or [m for m in notes if kb.norm(m["applies_to"]) in menu_wide_targets]
             amounts = {parse_price(m["price"])["amount_x100"] for m in hit}
             if len(amounts) == 1:
                 m = hit[0]
                 pp = parse_price(m["price"])
                 db.insert(con, "price", observation_id=oid, seq=1, serve="default",
-                          scope="menu_note" if kb.norm(m["applies_to"]) != sec_name else "section_note", **pp)
+                          scope="section_note" if sec_hit else "menu_note", **pp)
                 page_n = m["cites"][0]
                 k += 1
                 db.insert(con, "cite", line_id=page_n[0]["lines"][page_n[1]]["id"], observation_id=oid, seq=k, part="price")

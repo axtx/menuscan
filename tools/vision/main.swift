@@ -152,10 +152,13 @@ let orientationNames: [(String, CGImagePropertyOrientation)] = [
 ]
 
 func recognize(_ img: CGImage, orientation: CGImagePropertyOrientation, fast: Bool, correct: Bool,
-               langs: [String]?) -> [[String: Any]] {
+               langs: [String]?, customWords: [String] = []) -> [[String: Any]] {
     let req = VNRecognizeTextRequest()
     req.recognitionLevel = fast ? .fast : .accurate
     req.usesLanguageCorrection = correct
+    if !customWords.isEmpty {
+        req.customWords = customWords
+    }
     if let langs = langs, !langs.isEmpty {
         req.recognitionLanguages = langs
     } else if #available(macOS 13.0, *) {
@@ -193,13 +196,20 @@ func cmdOCR(_ args: [String]) {
     let fast = flag(args, "--fast")
     let correct = !flag(args, "--no-correct")
     let langs = opt(args, "--langs")?.split(separator: ",").map(String.init)
+    let customWords: [String]
+    if let cwPath = opt(args, "--custom-words"),
+       let raw = try? String(contentsOfFile: cwPath, encoding: .utf8) {
+        customWords = raw.split(whereSeparator: \.isNewline).map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    } else {
+        customWords = []
+    }
     let maxPixel = opt(args, "--max").flatMap { Int($0) }
     let img = loadUpright(args[0], maxPixel: maxPixel)
     var chosen = "up"
     var lines: [[String: Any]]
     if let r = opt(args, "--rotate"), let o = orientationNames.first(where: { $0.0 == r }) {
         chosen = r
-        lines = recognize(img, orientation: o.1, fast: fast, correct: correct, langs: langs)
+        lines = recognize(img, orientation: o.1, fast: fast, correct: correct, langs: langs, customWords: customWords)
     } else if flag(args, "--try-rotations") {
         // Quick pass in every orientation, then an accurate pass in the best one.
         var best = ("up", -1.0)
@@ -209,9 +219,9 @@ func cmdOCR(_ args: [String]) {
         }
         chosen = best.0
         let o = orientationNames.first(where: { $0.0 == chosen })!.1
-        lines = recognize(img, orientation: o, fast: fast, correct: correct, langs: langs)
+        lines = recognize(img, orientation: o, fast: fast, correct: correct, langs: langs, customWords: customWords)
     } else {
-        lines = recognize(img, orientation: .up, fast: fast, correct: correct, langs: langs)
+        lines = recognize(img, orientation: .up, fast: fast, correct: correct, langs: langs, customWords: customWords)
     }
     // Width/height reported in the orientation the boxes refer to.
     let swap = chosen == "right" || chosen == "left"
@@ -365,8 +375,14 @@ func cmdPlaces(_ args: [String]) {
         } else if let err = err {
             out = ["ok": false, "error": "\(err)"]
         } else if let items = resp?.mapItems {
-            out = ["ok": true, "places": items.map { it -> [String: Any] in
-                let loc = it.location
+            out = ["ok": true, "places": items.compactMap { it -> [String: Any]? in
+                let loc: CLLocation
+                if #available(macOS 26.0, *) {
+                    loc = it.location
+                } else {
+                    guard let ploc = it.placemark.location else { return nil }
+                    loc = ploc
+                }
                 return ["name": it.name ?? "", "category": it.pointOfInterestCategory?.rawValue ?? "",
                         "distance_m": Int(loc.distance(from: here).rounded()),
                         "lat": loc.coordinate.latitude, "lon": loc.coordinate.longitude,
