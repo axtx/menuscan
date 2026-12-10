@@ -138,6 +138,9 @@ user says the photos were the whole menu, run `menuscan coverage <capture id> fu
 - Wrong venue: `menuscan place <visit> "Name"`. Visit ids come from `menuscan places`, or from the "visit N" in an
   Unknown venue's name.
 - Two menus that should be one, such as seasonal editions: `menuscan menu-merge <keep id> <drop id>`.
+- Where a venue is: photos with GPS get a city and country from Apple (`menuscan venue locate` for venues added
+  before 0.3.0). Otherwise, or to correct it: `menuscan venue set <id or name> --city "City" --country CC`
+  (two-letter code). A city read off a menu is only a hint; `menuscan venues` shows what each venue has.
 - Wrong category: `menuscan kb set "Ron Zacapa 21" is_a "aged rum"`, or `menuscan kb unset <term> is_a <category>`.
   Every past menu follows, because base spirits and generic ingredients come from the knowledge base.
 - Many terms unresolved: `menuscan resolve --max-web 20` (each web lookup is about $0.01 of plan usage).
@@ -146,5 +149,6 @@ user says the photos were the whole menu, run `menuscan coverage <capture id> fu
 
 - Page text and page images go to Claude, through the Claude Code login.
 - New ingredient and brand names go to web search, unless `--no-web` is set.
-- Photo GPS goes only to Apple Maps, to list nearby places. `MENUSCAN_PLACE_LOOKUP=0` turns that off.
+- Photo GPS goes only to Apple: to list nearby places, and (rounded to about 100 m) to name the venue's city and
+  country. `MENUSCAN_PLACE_LOOKUP=0` turns both off.
 - Nothing else leaves the machine. GPS never goes to Claude or to web search.

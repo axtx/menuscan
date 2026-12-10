@@ -86,6 +86,12 @@ candidates: nearby places from Apple Maps, weighted by distance and by whether t
 for a cocktail list, cafés for coffee). Then you are asked. `menuscan place <visit> "Name"` re-files it from stored
 rows, with no new model calls.
 
+**City and country.** When a venue's photos carry GPS, Apple's reverse geocoding names the city, the area above it
+and the country (an ISO code such as `SG`), from the position rounded to about 100 m. It is set only when every
+visit with GPS agrees. Apple's "city" is sometimes a ward (Shinjuku rather than Tokyo); menuscan stores what Apple
+says, and the area above it, so a reader can group them. A city the triage model read off a menu is kept only as a
+hint (`locality_via = 'print'`). Your answer (`menuscan venue set`) wins over both and survives every re-run.
+
 ## 5. Persist: identity and history
 
 - A **menu** is the persistent thing at a venue, such as "the cocktail list". A **capture** is one dated sighting
@@ -134,7 +140,7 @@ One SQLite file, in three layers that never overwrite each other:
 
 | Layer | Tables | Holds |
 |---|---|---|
-| Source | `venue`, `visit`, `asset`, `page`, `line`, `scene`, `place_lookup` | files as received; immutable OCR/text lines with positions; scene vectors; cached map lookups |
+| Source | `venue`, `visit`, `asset`, `page`, `line`, `scene`, `place_lookup`, `geo_lookup` | files as received; immutable OCR/text lines with positions; scene vectors; cached map and city lookups |
 | Menu | `menu`, `capture`, `capture_page`, `section` | a menu at a venue, each dated sighting, its pages and headings |
 | Items | `item`, `observation`, `price`, `cite`, `extra` | identity across time; the item as seen in one capture; prices per serve; links back to lines |
 | Composition | `component`, `prep`, `obs_entity` | printed ingredients (brand and generic side by side), techniques, links to dishes and origins |
@@ -144,6 +150,10 @@ One SQLite file, in three layers that never overwrite each other:
 
 Views such as `entity_up` (taxonomy roll-up), `v_base_spirit`, `v_component`, `v_obs` and `v_mention` answer the
 queries. An FTS5 index covers names, text, and every linked entity with its ancestors.
+
+Other tools may read the database directly, read-only. [read-contract.json](read-contract.json) lists the tables,
+columns, values and conventions they rely on; `tests/test_read_contract.py` fails when a change would break them.
+Coordinates are not part of it.
 
 ## 9. Interfaces
 

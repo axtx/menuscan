@@ -48,7 +48,8 @@ def cmd_status(a):
 
 def cmd_venues(a):
     con = db.connect()
-    for v in db.rows(con, """SELECT v.id, v.name, v.city, v.needs_review,
+    for v in db.rows(con, """SELECT v.id, v.name, trim(coalesce(v.city, '') || ', ' || coalesce(v.country, ''), ', ') AS city,
+                                    v.needs_review,
                                     (SELECT count(*) FROM menu m WHERE m.venue_id = v.id) AS menus,
                                     (SELECT count(DISTINCT i.id) FROM item i JOIN menu m ON m.id = i.menu_id WHERE m.venue_id = v.id) AS items
                              FROM venue v ORDER BY v.name"""):
@@ -326,6 +327,47 @@ def cmd_resolve(a):
             con.close()
 
 
+def _venue_arg(con, ref: str):
+    from . import venue
+    r = db.one(con, "SELECT * FROM venue WHERE id = ?", int(ref)) if ref.isdigit() else venue.find(con, ref)
+    if not r:
+        sys.exit(f"no venue {ref!r} (`menuscan venues` lists them)")
+    return r
+
+
+def cmd_venue(a):
+    """venue set <venue> --city C --country CC [--admin A] | venue locate [<venue> ...] [--again]"""
+    from . import place, venue
+    with db.write_lock():
+        con = db.connect()
+        try:
+            if a.action == "set":
+                if len(a.venues) != 1 or (a.city is None and a.country is None):
+                    sys.exit('usage: menuscan venue set <id or name> --city "City" --country CC [--admin "Area"]')
+                ven = _venue_arg(con, a.venues[0])
+                try:
+                    venue.set_locality(con, ven["id"], city=a.city, country=a.country, admin_area=a.admin)
+                except ValueError as e:
+                    sys.exit(str(e))
+                r = db.one(con, "SELECT name, city, admin_area, country, locality_via FROM venue WHERE id = ?", ven["id"])
+                print(f"{r['name']}: {', '.join(x for x in (r['city'], r['admin_area'], r['country']) if x)} (user)")
+                return
+            if not place.lookup_enabled():
+                sys.exit("place lookups are off (MENUSCAN_PLACE_LOOKUP=0): nothing is sent to Apple")
+            ids = [_venue_arg(con, x)["id"] for x in a.venues] or [r[0] for r in con.execute(
+                "SELECT DISTINCT venue_id FROM visit WHERE venue_id IS NOT NULL AND lat IS NOT NULL ORDER BY venue_id")]
+            out = [venue.locate(con, i, again=a.again) for i in ids]
+        finally:
+            con.close()
+    if a.json:
+        _print_json(out)
+        return
+    for o in out:
+        where = ", ".join(x for x in (o.get("city"), o.get("admin_area"), o.get("country")) if x)
+        print(f"{o['venue_id']:>4}  {o['venue']}: {o['status']}{'  · ' + where if where else ''}")
+    print("(correct any with: menuscan venue set <id or name> --city \"City\" --country CC)")
+
+
 def cmd_kb(a):
     from . import kb
     con = db.connect()
@@ -506,6 +548,17 @@ def main(argv=None):
     s.add_argument("--unknown", action="store_true", help="the user does not know: stop asking")
     s.add_argument("--quiet", action="store_true")
     s.set_defaults(fn=cmd_place)
+
+    s = sub.add_parser("venue", help="venue set <venue> --city C --country CC: say where a venue is | "
+                                     "venue locate [<venue> ...]: city and country from photo GPS (Apple)")
+    s.add_argument("action", choices=["set", "locate"])
+    s.add_argument("venues", nargs="*", help="venue ids or names (locate: default every venue with GPS)")
+    s.add_argument("--city")
+    s.add_argument("--country", help="two-letter ISO code: SG, JP, GB ...")
+    s.add_argument("--admin", help="the area above the city (state, prefecture), optional")
+    s.add_argument("--again", action="store_true", help="locate: ask Apple again for venues it already placed")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_venue)
 
     s = sub.add_parser("menus", help="menu ids with venue, kind, captures and date range")
     s.add_argument("--venue", help="venue name contains")

@@ -162,5 +162,5 @@ curl ... -d '{"unknown": true}' http://127.0.0.1:8766/v1/visits/31/venue
   file again costs nothing.
 - Files in one job are treated as **one place, one sitting** unless you send `group: auto`. Send different venues as
   different jobs.
-- Photo GPS is used to match venues. It goes only to Apple Maps (`place_lookup: false` prevents even that), never to
-  a model or web search, and is never returned by the API.
+- Photo GPS is used to match venues and to name their city. It goes only to Apple Maps (`place_lookup: false`
+  prevents even that), never to a model or web search, and is never returned by the API.

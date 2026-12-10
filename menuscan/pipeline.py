@@ -174,6 +174,12 @@ def _ingest_locked(paths: list[str], *, venue_name: str | None = None, dry_run: 
             from . import place
             venue.assign(con, visit_ids, flag=venue_name, log=log,
                          lookup=place_lookup and not dry_run and place.lookup_enabled())
+        if visit_ids and place_lookup and place.lookup_enabled():  # city / country from the photos' GPS (Apple)
+            for r in db.rows(con, f"""SELECT DISTINCT venue_id FROM visit WHERE id IN ({','.join('?' * len(visit_ids))})
+                                       AND venue_id IS NOT NULL AND lat IS NOT NULL""", *visit_ids):
+                loc = venue.locate(con, r["venue_id"], log=log)
+                if loc["status"].startswith("set"):
+                    log(f"  {loc['venue']}: {', '.join(x for x in (loc['city'], loc['country']) if x)}")
 
         log("6/6 persist")
         order = db.rows(con, f"""SELECT id FROM visit WHERE id IN ({','.join('?' * len(visit_ids))})

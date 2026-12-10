@@ -40,7 +40,7 @@ spirit | spirits | liquor
       blended scotch | blended scotch whisky
       islay scotch | peated scotch
     single malt whisky | single malt
-    irish whiskey
+    irish whiskey | irish whisky
     japanese whisky | japanese whiskey
     american whiskey
     tennessee whiskey
@@ -91,6 +91,12 @@ liqueur | liqueurs | cordial liqueur
   falernum | velvet falernum
   pastis | anise liqueur | ouzo
   mastiha | mastic liqueur
+  bitter liqueur
+    gentian liqueur | gentiane
+  fruit liqueur
+    crème de cassis | cassis | creme de cassis
+    peach liqueur | crème de pêche | creme de peche
+    apple liqueur
 wine
   sparkling wine | bubbles | sparkling
     champagne
@@ -273,6 +279,7 @@ vegetable
   carrot
   corn
   fennel
+  onion | onions
   potato | potatoes
     potato skin | potato skins
 nut

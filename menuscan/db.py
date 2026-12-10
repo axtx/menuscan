@@ -83,7 +83,13 @@ MIGRATIONS = [  # (table, column, DDL) added after a DB may already exist
     ("visit", "venue_evidence", "TEXT CHECK (venue_evidence IS NULL OR json_valid(venue_evidence))"),
     ("visit", "suggest", "TEXT CHECK (suggest IS NULL OR json_valid(suggest))"),
     ("capture", "coverage_via", "TEXT CHECK (coverage_via IN ('user'))"),
+    ("venue", "admin_area", "TEXT"),
+    ("venue", "locality_via", "TEXT CHECK (locality_via IN ('print','apple','user'))"),
 ]
+# Run once, right after the column is added to an existing database.
+BACKFILL = {
+    ("venue", "locality_via"): "UPDATE venue SET locality_via = 'print' WHERE city IS NOT NULL AND locality_via IS NULL",
+}
 INDEXES_AFTER = [
     "CREATE UNIQUE INDEX IF NOT EXISTS capture_visit_ref ON capture(visit_id, ref) WHERE ref IS NOT NULL",
 ]
@@ -94,6 +100,8 @@ def migrate(con: sqlite3.Connection) -> None:
         cols = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+            if (table, col) in BACKFILL:
+                con.execute(BACKFILL[(table, col)])
     for sql in INDEXES_AFTER:
         con.execute(sql)
 

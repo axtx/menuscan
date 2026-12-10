@@ -18,6 +18,7 @@ from .group import haversine_m
 MIN_SHARED = 3          # distinctive item names shared with a venue's menus
 MIN_SHARE = 0.3         # ... as a share of this visit's distinctive names
 GPS_VETO_M = 2000       # a GPS fix this far from a venue's known position rules it out
+UNKNOWN_PREFIX = "unknown-visit-"   # slug of a per-visit Unknown venue (part of docs/read-contract.json)
 
 
 def find(con, name: str):
@@ -37,6 +38,8 @@ def find_or_create(con, name: str, **fields) -> tuple[int, bool]:
     if r:
         return r["id"], False
     fields = {k: v for k, v in fields.items() if v is not None}
+    if fields.get("city"):
+        fields.setdefault("locality_via", "print")  # read off the menu by the triage model: a hint, not a fact
     return db.insert(con, "venue", name=name.strip(), slug=kb.slug(name), **fields), True
 
 
@@ -171,13 +174,14 @@ def assign(con, visit_ids: list[int], *, flag: str | None = None, lookup: bool =
             log(f"  visit {vid}: venue unsure, maybe " + ", ".join(c["name"] for c in s["candidates"][:3])
                 + " (`menuscan places`)")
         day = (v["started_at"] or "")[:10] or f"visit {vid}"
-        ven = db.val(con, "SELECT id FROM venue WHERE slug = ?", f"unknown-visit-{vid}")
+        ven = db.val(con, "SELECT id FROM venue WHERE slug = ?", f"{UNKNOWN_PREFIX}{vid}")
         if ven:
             _set(con, vid, ven, None, None, v, {})
             result[vid] = ven
             continue
-        ven = db.insert(con, "venue", name=f"Unknown venue ({day}, visit {vid})", slug=f"unknown-visit-{vid}",
-                        needs_review=1, city=tv.get("place"), currency=tv.get("currency"),
+        ven = db.insert(con, "venue", name=f"Unknown venue ({day}, visit {vid})", slug=f"{UNKNOWN_PREFIX}{vid}",
+                        needs_review=1, city=tv.get("place"), locality_via="print" if tv.get("place") else None,
+                        currency=tv.get("currency"),
                         notes=f"No venue name printed or given. Suggestions: `menuscan places {vid}`; answer: `menuscan place {vid} \"Name\"`.")
         _set(con, vid, ven, None, None, v, {})
         result[vid] = ven
@@ -192,7 +196,78 @@ def _set(con, vid, venue_id, via, conf, v, tv) -> None:
     if ven["lat"] is None and v["lat"] is not None:
         upd.update(lat=v["lat"], lon=v["lon"])  # local only; never sent anywhere
     if not ven["city"] and tv.get("place"):
-        upd["city"] = tv["place"]
+        upd.update(city=tv["place"], locality_via="print")
     if not ven["currency"] and tv.get("currency"):
         upd["currency"] = tv["currency"]
     db.update(con, "venue", venue_id, **upd)
+
+
+# ---------------------------------------------------------------- locality (city, admin area, country)
+#
+# Where a venue is, for grouping by city and region. Only two sources are trusted: Apple reverse geocoding of the
+# visits' photo GPS ('apple') and the user ('user'). A city the triage model read off a menu is kept as a hint
+# ('print'). Apple's locality is sometimes a ward (Shinjuku, Bang Rak): city and admin area are stored as Apple
+# says them; grouping them into a metro is for the reader to decide.
+
+GEO_ROUND = 3   # ~110 m: one cache row per spot, and less precision sent than needed to find the bar
+
+
+def _geocode(con, lat: float, lon: float, *, allowed: bool, geocode=None, log=print) -> dict | None:
+    """Cached Apple answer for a spot, None when lookups are off or the lookup failed."""
+    from . import vision
+    key = (round(lat, GEO_ROUND), round(lon, GEO_ROUND))
+    r = db.one(con, "SELECT result FROM geo_lookup WHERE lat = ? AND lon = ?", *key)
+    if r:
+        return json.loads(r["result"])
+    if not allowed:
+        return None
+    res = (geocode or vision.locality)(*key)
+    if not res.get("ok"):
+        log(f"  city lookup failed: {res.get('error', '?')[:120]}")
+        return None
+    con.execute("INSERT OR REPLACE INTO geo_lookup(lat, lon, result) VALUES (?,?,?)",
+                (*key, json.dumps(res, ensure_ascii=False)))
+    return res
+
+
+def locate(con, venue_id: int, *, lookup: bool = True, again: bool = False, geocode=None, log=print) -> dict:
+    """Set a venue's city / admin area / country from its visits' GPS when every visit agrees. Never overwrites
+    the user's answer; an Apple answer is only re-checked with again=True."""
+    ven = db.one(con, "SELECT * FROM venue WHERE id = ?", venue_id)
+    out = {"venue_id": venue_id, "venue": ven["name"], "status": "", "city": ven["city"], "country": ven["country"]}
+    if ven["locality_via"] == "user" or (ven["locality_via"] == "apple" and not again):
+        out["status"] = f"kept ({ven['locality_via']})"
+        return out
+    spots = {(round(v["lat"], GEO_ROUND), round(v["lon"], GEO_ROUND))
+             for v in db.rows(con, "SELECT lat, lon FROM visit WHERE venue_id = ? AND lat IS NOT NULL", venue_id)}
+    if not spots:
+        out["status"] = "no GPS"
+        return out
+    answers = []
+    for lat, lon in sorted(spots):
+        res = _geocode(con, lat, lon, allowed=lookup, geocode=geocode, log=log)
+        if res is None:
+            out["status"] = "lookup off or failed" if lookup else "lookup off"
+            return out
+        if res.get("found") and res.get("country_code"):
+            answers.append((res.get("locality") or None, res.get("admin_area") or None, res["country_code"].upper()))
+    places = sorted(set(answers), key=str)
+    if not places:
+        out["status"] = "Apple names no city there"
+        return out
+    if len(places) > 1:
+        out["status"] = "visits in different cities: " + "; ".join(", ".join(x for x in p if x) for p in places)
+        log(f"  {ven['name']}: {out['status']} (answer with `menuscan venue set`)")
+        return out
+    city, admin, cc = places[0]
+    db.update(con, "venue", venue_id, city=city, admin_area=admin, country=cc, locality_via="apple")
+    out.update(status="set (apple)", city=city, admin_area=admin, country=cc)
+    return out
+
+
+def set_locality(con, venue_id: int, *, city: str | None, country: str | None, admin_area: str | None = None) -> None:
+    """The user's answer: wins over Apple and over the menu, and survives every re-run."""
+    if country is not None and not re.fullmatch(r"[A-Za-z]{2}", country):
+        raise ValueError("country is a two-letter ISO code (SG, JP, GB ...)")
+    db.update(con, "venue", venue_id, city=(city or None), country=(country.upper() if country else None),
+              admin_area=(admin_area or None), locality_via="user")

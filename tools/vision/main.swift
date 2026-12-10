@@ -12,6 +12,8 @@
 //                                                    of the outer 12% frame (table, lighting) and of the whole
 //   places  <lat> <lon> <radius_m>                   Apple Maps points of interest (food / drink / hotel)
 //                                                    near a coordinate. Network call to Apple; never cached here.
+//   locality <lat> <lon>                             which city / admin area / country a coordinate is in
+//                                                    (Apple reverse geocoding, English names). Network call.
 //
 // Boxes: x, y, w, h normalized 0..1 relative to the upright image / rendered page,
 // origin top-left.
@@ -401,11 +403,44 @@ func cmdPlaces(_ args: [String]) {
     emit(out)
 }
 
+// MARK: - locality (which city is this spot in?)
+
+func cmdLocality(_ args: [String]) {
+    guard args.count >= 2, let lat = Double(args[0]), let lon = Double(args[1]) else {
+        fail("usage: locality <lat> <lon>")
+    }
+    var out: [String: Any] = [:]
+    let done = DispatchSemaphore(value: 0)
+    // CLGeocoder is deprecated since macOS 26, but its replacement (MKReverseGeocodingRequest) gives display strings
+    // that mix levels ("City of Westminster, London"); the placemark keeps them apart. Names in English, so a city
+    // is spelled the same whatever the Mac's language. Apple's locality is sometimes a ward (Shinjuku, not Tokyo):
+    // all levels are returned and the caller decides.
+    CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: lat, longitude: lon),
+                                        preferredLocale: Locale(identifier: "en_US")) { marks, err in
+        if let p = marks?.first {
+            out = ["ok": true, "found": true, "locality": p.locality ?? "", "sub_locality": p.subLocality ?? "",
+                   "admin_area": p.administrativeArea ?? "", "sub_admin_area": p.subAdministrativeArea ?? "",
+                   "country": p.country ?? "", "country_code": p.isoCountryCode ?? ""]
+        } else if let e = err as? CLError, e.code == .geocodeFoundNoResult {
+            out = ["ok": true, "found": false]                   // asked; nothing there (open sea)
+        } else {
+            out = ["ok": false, "error": err.map { "\($0)" } ?? "no response"]
+        }
+        done.signal()
+    }
+    let deadline = Date().addingTimeInterval(30)
+    while done.wait(timeout: .now() + 0.05) == .timedOut {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        if Date() > deadline { out = ["ok": false, "error": "timeout"]; break }
+    }
+    emit(out)
+}
+
 // MARK: - main
 
 let argv = Array(CommandLine.arguments.dropFirst())
 guard let cmd = argv.first else {
-    fail("usage: menuscan-vision meta|convert|ocr|pdfinfo|pdftext|pdfrender|scene|places ...")
+    fail("usage: menuscan-vision meta|convert|ocr|pdfinfo|pdftext|pdfrender|scene|places|locality ...")
 }
 let rest = Array(argv.dropFirst())
 switch cmd {
@@ -417,5 +452,6 @@ case "pdftext": cmdPDFText(rest)
 case "pdfrender": cmdPDFRender(rest)
 case "scene": cmdScene(rest)
 case "places": cmdPlaces(rest)
+case "locality": cmdLocality(rest)
 default: fail("unknown command \(cmd)")
 }

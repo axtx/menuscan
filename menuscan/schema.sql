@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS venue (
   url TEXT,
   ext TEXT CHECK (ext IS NULL OR json_valid(ext)),   -- aliases, external ids
   needs_review INTEGER NOT NULL DEFAULT 0,
-  notes TEXT
+  notes TEXT,
+  admin_area TEXT,                             -- the level above city (Tokyo for Shinjuku); from Apple or the user
+  locality_via TEXT CHECK (locality_via IN ('print','apple','user'))   -- print: city read off the menu (a hint)
 );
 
 CREATE TABLE IF NOT EXISTS visit (               -- one trip / one drop of files
@@ -54,6 +56,15 @@ CREATE TABLE IF NOT EXISTS place_lookup (
   places TEXT NOT NULL CHECK (json_valid(places)),
   fetched_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   UNIQUE (lat, lon, radius_m)
+);
+
+-- Apple reverse geocoding: which city / admin area / country a spot is in (coordinates rounded to ~110 m, so a
+-- venue's visits share one row). Only answers are stored; a failed lookup is retried next time.
+CREATE TABLE IF NOT EXISTS geo_lookup (
+  lat REAL NOT NULL, lon REAL NOT NULL,
+  result TEXT NOT NULL CHECK (json_valid(result)),
+  fetched_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  PRIMARY KEY (lat, lon)
 );
 
 CREATE TABLE IF NOT EXISTS asset (

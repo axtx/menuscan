@@ -25,7 +25,7 @@ database: verbatim text, structured items, a knowledge base and change history. 
   - **Ask:** `uses <term> [--venue] [--type]`, `search <fts> [--venue]`, `menus`, `changes <menu id> [--json]`,
     `show`, `export`.
   - **Fix:**
-    - venues: `places` / `place N "Name" | --unknown`;
+    - venues: `places` / `place N "Name" | --unknown`; `venue set <venue> --city C --country CC`, `venue locate`;
     - menus: `menu-merge`, `coverage <capture> full`;
     - knowledge base: `kb set|unset|merge`, `resolve [--retry] [--max-web N]`;
     - files: `forget <file>`.
@@ -163,8 +163,16 @@ For visits with no printed or given name (pages shot after the cover, a menu wit
     empty replies.
   - Ranking is distance plus category fit for the menu kind (`KIND_FIT`).
   - Dense blocks have several bars within 50 m, so the list is always asked, never auto-picked.
-- The user's answers (`venue_via='user'`), merges (`menu_via='user'`) and coverage (`coverage_via='user'`) all
-  survive `--force` and re-filing.
+- City and country (`venue.locate`, 0.3.0):
+  - From Apple reverse geocoding of visit GPS rounded to 3 decimals (`geo_lookup` cache), only when every visit
+    agrees. `country` is the ISO code. Apple's locality is sometimes a ward (Shinjuku, Bang Rak); `admin_area` keeps
+    the level above, and grouping into a metro is the reader's job.
+  - `locality_via`: `print` (triage read it off the menu: a hint), `apple`, `user`. Nothing overwrites `user`.
+  - Runs after venue assignment in `ingest` and after `place`; `venue locate` does venues added before 0.3.0.
+  - `CLGeocoder` is deprecated since macOS 26, but `MKReverseGeocodingRequest` only returns display strings that mix
+    levels ("City of Westminster, London").
+- The user's answers (`venue_via='user'`), merges (`menu_via='user'`), coverage (`coverage_via='user'`) and
+  locality (`locality_via='user'`) all survive `--force` and re-filing.
 - The extract task uses only triage's venue (so `llm_cache` stays stable when `place` re-files a visit).
 
 ## Service (`service.py`)
@@ -193,8 +201,11 @@ For visits with no printed or given name (pages shot after the cover, a menu wit
 
   Captures sort by `COALESCE(document_date, observed_at, ingested_at)`.
 - Absence only counts in a `full` capture; otherwise missing items are `not_seen`.
-- GPS never goes to a Claude worker or web search. Its only trip off the machine is Apple Maps, which
-  `MENUSCAN_PLACE_LOOKUP=0` / `--no-place-lookup` turns off. Exports never include coordinates.
+- GPS never goes to a Claude worker or web search. Its only trip off the machine is Apple (nearby places, and the
+  city at ~100 m precision), which `MENUSCAN_PLACE_LOOKUP=0` / `--no-place-lookup` turns off. Exports never include
+  coordinates.
+- `docs/read-contract.json` lists what other tools (menugraph) read from `menus.db`. Renaming or dropping a name in
+  it, or changing what a value means, needs a contract version bump; `tests/test_read_contract.py` checks the names.
 - Every model call is cached by content (`llm_cache`), so an unchanged re-run makes zero calls.
   - Changing a prompt, a schema or `extract.VALIDATOR_REV` invalidates only the calls that use it.
   - `page_extract.version` marks stale extractions.

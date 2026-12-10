@@ -128,3 +128,12 @@ def places(lat: float, lon: float, radius_m: int) -> dict:
         return run("places", f"{lat:.6f}", f"{lon:.6f}", str(int(radius_m)), timeout=60)
     except (RuntimeError, subprocess.TimeoutExpired, ValueError) as e:
         return {"ok": False, "error": str(e)[:300]}
+
+
+def locality(lat: float, lon: float) -> dict:
+    """Apple reverse geocoding: {"ok": true, "found": bool, "locality", "sub_locality", "admin_area",
+    "sub_admin_area", "country", "country_code"} or {"ok": false, "error"}. Sends the coordinate to Apple."""
+    try:
+        return run("locality", f"{lat:.3f}", f"{lon:.3f}", timeout=60)
+    except (RuntimeError, subprocess.TimeoutExpired, ValueError) as e:
+        return {"ok": False, "error": str(e)[:300]}

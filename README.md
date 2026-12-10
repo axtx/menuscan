@@ -194,6 +194,7 @@ menuscan uses <term> [--venue V] [--type cocktail]   # items using an ingredient
 menuscan search "<words>" [--venue V]                # full-text search
 menuscan venues | menus [--venue V] | changes <menu id> | show venue <id> | show item <id>
 menuscan places / place <visit> "Name"               # venues it was unsure about: suggestions, your answer
+menuscan venue locate | venue set <venue> --city C --country CC   # where a venue is (city, country)
 menuscan export --venue <id> --out venue.json        # everything about a venue as JSON
 menuscan serve                                       # the local browser, at http://127.0.0.1:8765
 menuscan api                                         # HTTP service for other programs
@@ -254,8 +255,9 @@ charges.
 
 - **To Claude (through your Claude Code login):** the OCR text of each page and, for hard pages, the page image.
 - **To web search:** names of brands and ingredients it doesn't know, unless you pass `--no-web`.
-- **To Apple Maps:** a photo's GPS position, only for visits with no venue name, to list nearby places. Turn it
-  off with `MENUSCAN_PLACE_LOOKUP=0` or `--no-place-lookup`.
+- **To Apple Maps:** a photo's GPS position, only for visits with no venue name, to list nearby places; and, for
+  venues with GPS, the position rounded to about 100 m, to name the city and country. Turn both off with
+  `MENUSCAN_PLACE_LOOKUP=0` or `--no-place-lookup`.
 - GPS never goes to Claude or to web search, and exports never include coordinates.
 - `serve` and `api` listen on 127.0.0.1 unless you say otherwise.
 

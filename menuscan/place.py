@@ -369,5 +369,7 @@ def answer(con, vid: int, name: str | None = None, *, unknown: bool = False, log
         manage.cleanup(con)
     from . import queries
     queries.rebuild_search(con)
+    loc = venue.locate(con, ven, lookup=lookup_enabled(), log=log) if v["lat"] is not None else None
     return {"visit": vid, "venue": name.strip(), "venue_id": ven, "new_venue": created, "captures": caps,
-            "normalize": post.get("normalize"), "resolve": post.get("resolve")}
+            "normalize": post.get("normalize"), "resolve": post.get("resolve"),
+            "locality": loc and {k: loc.get(k) for k in ("status", "city", "country")}}

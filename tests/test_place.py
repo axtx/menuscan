@@ -4,7 +4,7 @@ import json
 import unittest
 from array import array
 
-from menuscan import db, kb, place, venue
+from menuscan import db, export, kb, place, venue
 
 BASE = [0.0] * 768
 BASE[0] = 1.0
@@ -165,3 +165,96 @@ class PlaceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LocalityTests(unittest.TestCase):
+    """City / admin area / country per venue (venue.locate, venue.set_locality), with an injected geocoder."""
+
+    def setUp(self):
+        self.c = db.connect(":memory:")
+        self.addCleanup(self.c.close)
+        self.calls = []
+
+    def geocode(self, answers):
+        def f(lat, lon):
+            self.calls.append((lat, lon))
+            return answers[(lat, lon)]
+        return f
+
+    def venue_with_visits(self, name, *spots, **fields):
+        ven = db.insert(self.c, "venue", name=name, slug=kb.slug(name), **fields)
+        for lat, lon in spots:
+            db.insert(self.c, "visit", venue_id=ven, lat=lat, lon=lon, started_at="2026-03-14T22:00:00")
+        return ven
+
+    @staticmethod
+    def found(city, admin, cc):
+        return {"ok": True, "found": True, "locality": city, "admin_area": admin, "country_code": cc}
+
+    def test_agreeing_visits_set_city_and_country(self):
+        ven = self.venue_with_visits("Halcyon Room", (10.00001, 20.00001), (10.00004, 20.00002), (10.2, 20.2))
+        geo = self.geocode({(10.0, 20.0): self.found("Harbourside", "Eastern Province", "zz"),
+                            (10.2, 20.2): self.found("Harbourside", "Eastern Province", "ZZ")})
+        r = venue.locate(self.c, ven, geocode=geo)
+        self.assertEqual(r["status"], "set (apple)")
+        row = self.c.execute("SELECT city, admin_area, country, locality_via FROM venue WHERE id = ?", (ven,)).fetchone()
+        self.assertEqual(tuple(row), ("Harbourside", "Eastern Province", "ZZ", "apple"))
+        self.assertEqual(len(self.calls), 2)          # two spots after rounding to ~110 m
+        venue.locate(self.c, ven, again=True, geocode=geo)
+        self.assertEqual(len(self.calls), 2)          # answers are cached per spot
+
+    def test_visits_in_two_cities_leave_it_open(self):
+        ven = self.venue_with_visits("Marlowe Parlour", (10.0, 20.0), (11.0, 21.0))
+        geo = self.geocode({(10.0, 20.0): self.found("Harbourside", None, "ZZ"),
+                            (11.0, 21.0): self.found("Old Town", None, "ZZ")})
+        r = venue.locate(self.c, ven, geocode=geo, log=lambda *_: None)
+        self.assertIn("different cities", r["status"])
+        self.assertIsNone(self.c.execute("SELECT locality_via FROM venue WHERE id = ?", (ven,)).fetchone()[0])
+
+    def test_the_users_answer_is_never_overwritten(self):
+        ven = self.venue_with_visits("Bar Aurelio", (10.0, 20.0))
+        venue.set_locality(self.c, ven, city="Old Town", country="zz")
+        r = venue.locate(self.c, ven, again=True, geocode=self.geocode({}))
+        self.assertEqual(r["status"], "kept (user)")
+        self.assertEqual(self.calls, [])
+        row = self.c.execute("SELECT city, country, locality_via FROM venue WHERE id = ?", (ven,)).fetchone()
+        self.assertEqual(tuple(row), ("Old Town", "ZZ", "user"))
+        # a later visit's menu naming a city does not replace it either
+        v = dict(self.c.execute("SELECT * FROM visit WHERE venue_id = ?", (ven,)).fetchone())
+        venue._set(self.c, v["id"], ven, "menu_text", 1.0, v, {"place": "Harbourside"})
+        self.assertEqual(self.c.execute("SELECT city FROM venue WHERE id = ?", (ven,)).fetchone()[0], "Old Town")
+        with self.assertRaises(ValueError):
+            venue.set_locality(self.c, ven, city="Old Town", country="Zedland")
+
+    def test_lookup_off_makes_no_call(self):
+        ven = self.venue_with_visits("Halcyon Room", (10.0, 20.0))
+        r = venue.locate(self.c, ven, lookup=False, geocode=self.geocode({}))
+        self.assertEqual((r["status"], self.calls), ("lookup off", []))
+
+    def test_a_city_read_off_the_menu_is_only_a_hint(self):
+        ven, _ = venue.find_or_create(self.c, "Halcyon Room", city="Harbourside")
+        self.assertEqual(self.c.execute("SELECT locality_via FROM venue WHERE id = ?", (ven,)).fetchone()[0], "print")
+        ven2 = db.insert(self.c, "venue", name="Marlowe Parlour", slug="marlowe-parlour")
+        vid = db.insert(self.c, "visit", started_at="2026-03-14T22:00:00")
+        v = dict(self.c.execute("SELECT * FROM visit WHERE id = ?", (vid,)).fetchone())
+        venue._set(self.c, vid, ven2, "menu_text", 1.0, v, {"place": "Old Town"})
+        row = self.c.execute("SELECT city, locality_via FROM venue WHERE id = ?", (ven2,)).fetchone()
+        self.assertEqual(tuple(row), ("Old Town", "print"))
+
+    def test_older_databases_gain_the_columns_and_keep_their_cities_as_hints(self):
+        db.insert(self.c, "venue", name="Halcyon Room", slug="halcyon-room", city="Harbourside")
+        db.insert(self.c, "venue", name="Bar Aurelio", slug="bar-aurelio")
+        self.c.execute("ALTER TABLE venue DROP COLUMN locality_via")
+        self.c.execute("ALTER TABLE venue DROP COLUMN admin_area")
+        db.migrate(self.c)
+        rows = dict(self.c.execute("SELECT slug, locality_via FROM venue").fetchall())
+        self.assertEqual(rows, {"halcyon-room": "print", "bar-aurelio": None})
+        db.migrate(self.c)  # idempotent: the backfill runs only when the column is added
+        self.assertEqual(dict(self.c.execute("SELECT slug, locality_via FROM venue").fetchall()), rows)
+
+    def test_export_keeps_its_shape_and_no_coordinates(self):
+        ven = self.venue_with_visits("Halcyon Room", (10.0, 20.0), lat=10.0, lon=20.0)
+        venue.set_locality(self.c, ven, city="Harbourside", country="ZZ", admin_area="Eastern Province")
+        v = export.export(self.c, ven)["venues"][0]
+        self.assertEqual(set(v), {"id", "name", "city", "country", "currency", "url", "needs_review", "menus"})
+        self.assertEqual((v["city"], v["country"]), ("Harbourside", "ZZ"))
